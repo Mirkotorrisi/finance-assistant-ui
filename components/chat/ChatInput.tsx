@@ -31,7 +31,7 @@ export function ChatInput({ onSubmit, isLoading = false, disabled = false }: Cha
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-start gap-3 p-4">
+    <form onSubmit={handleSubmit} className="flex items-start gap-3 p-4 pb-[calc(1rem+var(--safe-bottom))]">
       <div className="flex-1 relative">
         <textarea
           value={input}

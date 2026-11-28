@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { InvestmentsSummary } from "@/components/investments/InvestmentsSummary";
 import { SummaryCards } from "@/components/finance/SummaryCards";
-import { TransactionsTable } from "@/components/finance/TransactionsTable";
+import { TransactionsTable, type CategoryFocus } from "@/components/finance/TransactionsTable";
 import { SpendingBubble } from "@/components/finance/SpendingBubble";
 import { SpendingPie } from "@/components/finance/SpendingPie";
 import { MonthlyBarChart } from "@/components/finance/MonthlyBarChart";
@@ -20,7 +20,6 @@ import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const EMPTY_FILTERS: TransactionFilters = {
-  category: undefined,
   start_date: undefined,
   end_date: undefined,
 };
@@ -30,6 +29,8 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [draft, setDraft] = useState<TransactionFilters>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<TransactionFilters>(EMPTY_FILTERS);
+  // the category is not a request parameter: the bubble chart drives the table's category chips
+  const [focus, setFocus] = useState<CategoryFocus | undefined>(undefined);
   const [chatOpen, setChatOpen] = useState(false);
   const [accountCount, setAccountCount] = useState<number | null>(null);
 
@@ -43,7 +44,6 @@ export default function DashboardPage() {
   function handleApply(e: React.FormEvent) {
     e.preventDefault();
     setApplied({
-      category: draft.category || undefined,
       start_date: draft.start_date || undefined,
       end_date: draft.end_date || undefined,
     });
@@ -52,17 +52,19 @@ export default function DashboardPage() {
   function handleReset() {
     setDraft(EMPTY_FILTERS);
     setApplied(EMPTY_FILTERS);
+    setFocus({ name: null, at: Date.now() });
   }
 
   function handleBubbleClick(category: string, startDate: string, endDate: string) {
-    const filters: TransactionFilters = { category, start_date: startDate, end_date: endDate };
+    const filters: TransactionFilters = { start_date: startDate, end_date: endDate };
     setDraft(filters);
     setApplied(filters);
+    setFocus({ name: category, at: Date.now() });
     setActiveTab("transactions");
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const hasActiveFilters = Boolean(applied.category || applied.start_date || applied.end_date);
+  const hasActiveFilters = Boolean(applied.start_date || applied.end_date);
   const today = new Date().toLocaleDateString(t('summary.localeCode'), { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
@@ -122,19 +124,6 @@ export default function DashboardPage() {
                 {t('dashboard.filters.title')}
               </span>
               <div className="space-y-1">
-                <Label htmlFor="category" className="eyebrow">
-                  {t('common.category')}
-                </Label>
-                <Input
-                  id="category"
-                  placeholder={t('dashboard.filters.categoryPlaceholder')}
-                  value={draft.category ?? ""}
-                  onChange={(e) => setDraft((prev) => ({ ...prev, category: e.target.value }))}
-                  className="h-9 w-44 text-sm"
-                />
-              </div>
-
-              <div className="space-y-1">
                 <Label htmlFor="start_date" className="eyebrow">
                   {t('common.from')}
                 </Label>
@@ -173,7 +162,7 @@ export default function DashboardPage() {
               </div>
             </form>
 
-            <TransactionsTable params={applied} />
+            <TransactionsTable params={applied} focusCategory={focus} />
           </TabsContent>
         </Tabs>
       </PageBody>

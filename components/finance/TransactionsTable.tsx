@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -21,6 +21,7 @@ import {
   nextSort,
   sortTransactions,
   toggleIn,
+  hiddenExcept,
   visibleTransactions as applyChipFilters,
   type AccountKey,
   type SortKey,
@@ -54,9 +55,20 @@ function listReducer(state: ListState, action: ListAction): ListState {
   }
 }
 
+/**
+ * A request to show one category and hide the others through the chips (the bubble chart's click).
+ * `name` is the category's display name as the spending distribution reports it; `null` shows them all again.
+ * `at` makes a repeated click on the same category a new request.
+ */
+export interface CategoryFocus {
+  name: string | null
+  at: number
+}
+
 interface TransactionsTableProps {
   title?: string
   params?: TransactionFilters
+  focusCategory?: CategoryFocus
 }
 
 function Chip({
@@ -129,7 +141,7 @@ function SortableHead({
   )
 }
 
-export function TransactionsTable({ title, params }: TransactionsTableProps) {
+export function TransactionsTable({ title, params, focusCategory }: TransactionsTableProps) {
   const { t } = useTranslation()
   const [{ loading, error, transactions, limit }, dispatch] = useReducer(listReducer, {
     loading: true,
@@ -185,6 +197,19 @@ export function TransactionsTable({ title, params }: TransactionsTableProps) {
     return labels
   }, [transactions])
   const labelOf = (cat: string) => categoryLabels.get(cat) ?? cat
+
+  // the focus is applied once the rows it refers to are loaded (the labels come from them), then forgotten, so the
+  // user's own chip toggles afterwards are never overridden by a refresh
+  const pendingFocus = useRef<CategoryFocus | null>(null)
+  useEffect(() => {
+    if (focusCategory) pendingFocus.current = focusCategory
+  }, [focusCategory])
+  useEffect(() => {
+    const focus = pendingFocus.current
+    if (loading || !focus) return
+    pendingFocus.current = null
+    setHiddenCategories(focus.name === null ? new Set() : hiddenExcept(categories, (c) => categoryLabels.get(c) ?? c, focus.name))
+  }, [loading, focusCategory, categories, categoryLabels])
   // one color per category label, no clashes among the chips; the badge in each row uses the same map
   const colors = useMemo(() => distinctColors(categories.map((c) => categoryLabels.get(c) ?? c)), [categories, categoryLabels])
 

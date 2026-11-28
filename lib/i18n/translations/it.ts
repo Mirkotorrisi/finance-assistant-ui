@@ -34,7 +34,6 @@ export const it = {
     },
     filters: {
       title: 'Filtri',
-      categoryPlaceholder: 'es. spesa',
       active: 'Filtri attivi',
     },
     kpi: {

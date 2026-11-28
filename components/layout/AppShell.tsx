@@ -177,7 +177,7 @@ function BareFrame({ children }: { children: ReactNode }) {
   const otherLocale: Locale = locale === 'it' ? 'en' : 'it'
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex h-16 items-center justify-between px-4 sm:px-6">
+      <header className="flex min-h-16 items-center justify-between px-4 pt-[var(--safe-top)] sm:px-6">
         <Link href="/login" className="flex items-center gap-2.5">
           <BrandMark />
           <span className="text-[15px] font-semibold tracking-tight text-foreground">Finance AI</span>
@@ -245,7 +245,7 @@ function SidebarFrame({ children }: { children: ReactNode }) {
       <Sidebar groups={groups} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
+        <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 pt-[var(--safe-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
           <div className="flex h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6">
             <Link href="/chat" className="flex items-center gap-2.5 lg:hidden">
               <BrandMark />

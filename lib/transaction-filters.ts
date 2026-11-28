@@ -66,6 +66,16 @@ export function visibleTransactions<T extends Pick<Transaction, 'category' | 'ac
   )
 }
 
+/**
+ * The chip state that shows one category and hides every other: the categories whose display name is not `name`.
+ * The spending distribution names categories by display label (two blueprint keys with the same label are merged
+ * there), so the match is on the label, case-insensitively; a category without a label matches on its key.
+ */
+export function hiddenExcept(categories: string[], labelOf: (category: string) => string, name: string): Set<string> {
+  const wanted = name.trim().toLocaleLowerCase()
+  return new Set(categories.filter((c) => labelOf(c).trim().toLocaleLowerCase() !== wanted))
+}
+
 export type SortKey = 'date' | 'description' | 'account' | 'category' | 'amount'
 export type SortDir = 'asc' | 'desc'
 export interface SortState { key: SortKey; dir: SortDir }

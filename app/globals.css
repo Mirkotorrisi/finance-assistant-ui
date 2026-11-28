@@ -10,6 +10,9 @@
   (positive / negative / warning) are the only other hues outside the charts.
 */
 :root {
+  /* notch and home indicator of a phone in standalone (home-screen) mode; 0 everywhere else */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius: 0.5rem;
 
   --background: oklch(0.975 0.003 250);

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_SORT, NO_ACCOUNT, accountOptions, nextSort, sortTransactions, toggleIn, visibleTransactions } from './transaction-filters.ts'
+import { DEFAULT_SORT, NO_ACCOUNT, accountOptions, hiddenExcept, nextSort, sortTransactions, toggleIn, visibleTransactions } from './transaction-filters.ts'
 
 const tx = (category: string, account_id: number | null) => ({ category, account_id })
 
@@ -33,6 +33,14 @@ test('visibleTransactions applies both chip filters', () => {
 
 const row = (id: number, date: string, amount: number, description: string, category: string, account_id: number | null) =>
   ({ id, date, amount, description, category, category_label: category.toUpperCase(), account_id })
+
+test('hiddenExcept keeps the categories with the given label and hides the rest', () => {
+  const labels = new Map([['groceries', 'Spesa'], ['food_out', 'Ristoranti'], ['spesa_casa', 'spesa']])
+  const labelOf = (c: string) => labels.get(c) ?? c
+  const hidden = hiddenExcept(['groceries', 'food_out', 'spesa_casa', 'transport'], labelOf, ' Spesa ')
+  assert.deepEqual([...hidden].sort(), ['food_out', 'transport'])
+  assert.deepEqual([...hiddenExcept(['a', 'b'], (c) => c, 'b')], ['a'])
+})
 
 test('nextSort flips the same column and starts a new one with its default direction', () => {
   assert.deepEqual(nextSort(DEFAULT_SORT, 'date'), { key: 'date', dir: 'asc' })
