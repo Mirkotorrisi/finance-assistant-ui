@@ -1,5 +1,5 @@
 /**
- * Health service – maps to the backend /health endpoint.
+ * Health service – the API's /health endpoint, reached as /api/health through the proxy (next.config.mjs).
  */
 
 import { get } from './http'
@@ -9,8 +9,8 @@ export interface HealthResponse {
 }
 
 export const healthService = {
-  /** GET /health */
+  /** GET /api/health (proxied to the API's /health) */
   check(): Promise<HealthResponse> {
-    return get<HealthResponse>('/health')
+    return get<HealthResponse>('/api/health')
   },
 }

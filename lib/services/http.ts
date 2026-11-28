@@ -45,7 +45,8 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 export async function get<T>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
-  const url = new URL(`${API_BASE_URL}${path}`)
+  // the base is relative (`/api/...`, proxied by the Next.js server) unless an absolute override is configured
+  const url = new URL(`${API_BASE_URL}${path}`, typeof window === 'undefined' ? 'http://127.0.0.1' : window.location.origin)
   if (params) {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { GATEWAY_BASE_URL as LLM_API_BASE_URL } from '@/lib/gateway-url'
 import { useEffect, useRef, useState } from 'react'
 import {
   Dialog,
@@ -41,7 +42,6 @@ interface UploadResult {
   needs_review?: number
 }
 
-const LLM_API_BASE_URL = process.env.NEXT_PUBLIC_LLM_API_BASE_URL ?? 'http://localhost:8000'
 const NEW_ACCOUNT = 'new'
 
 export function StatementUpload() {

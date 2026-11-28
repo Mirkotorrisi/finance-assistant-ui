@@ -1,7 +1,6 @@
+import { GATEWAY_BASE_URL as LLM_API_BASE_URL } from '@/lib/gateway-url'
 import { scopeHeaders } from '@/lib/workspace'
 import type { AmazonJobStatus, AmazonUploadJobResponse } from '@/lib/types/amazon'
-
-const LLM_API_BASE_URL = process.env.NEXT_PUBLIC_LLM_API_BASE_URL ?? 'http://localhost:8000'
 
 export const amazonService = {
   async upload(file: File): Promise<AmazonUploadJobResponse> {

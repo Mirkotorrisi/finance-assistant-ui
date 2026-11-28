@@ -5,6 +5,8 @@
  * key onboarding preferences per user.
  */
 
+import { randomUUID } from '@/lib/uuid'
+
 const STORAGE_KEY = 'finance-assistant:user-id'
 
 export function getOrCreateUserId(): string {
@@ -13,7 +15,7 @@ export function getOrCreateUserId(): string {
   const existing = window.localStorage.getItem(STORAGE_KEY)
   if (existing) return existing
 
-  const userId = crypto.randomUUID()
+  const userId = randomUUID()
   window.localStorage.setItem(STORAGE_KEY, userId)
   return userId
 }

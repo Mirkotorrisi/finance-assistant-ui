@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import {
   Briefcase,
   Building2,
@@ -13,12 +13,16 @@ import {
   ListTree,
   MessageSquare,
   ShoppingBag,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react'
 import { StatementUpload } from '@/components/finance/StatementUpload'
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { BrandMark } from '@/components/layout/BrandMark'
+import { AuthGate, AuthProvider, useAuth } from '@/components/layout/AuthGate'
+import { UserMenu } from '@/components/layout/UserMenu'
+import { isPublicPath } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { useTranslation, type Locale } from '@/lib/i18n'
 import { reviewService } from '@/lib/services/review.service'
@@ -154,8 +158,56 @@ function MobileNav({ groups }: { groups: NavGroup[] }) {
   )
 }
 
+/** The whole app: identity first, then the sidebar layout (or a bare page for the login flow). */
 export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <AuthProvider>
+      <Suspense fallback={null}>
+        <AuthGate>
+          <Frame>{children}</Frame>
+        </AuthGate>
+      </Suspense>
+    </AuthProvider>
+  )
+}
+
+/** Login and registration stand alone, centred, without sidebar or top bar. */
+function BareFrame({ children }: { children: ReactNode }) {
+  const { locale, setLocale } = useTranslation()
+  const otherLocale: Locale = locale === 'it' ? 'en' : 'it'
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="flex h-16 items-center justify-between px-4 sm:px-6">
+        <Link href="/login" className="flex items-center gap-2.5">
+          <BrandMark />
+          <span className="text-[15px] font-semibold tracking-tight text-foreground">Finance AI</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLocale(otherLocale)}
+            className="press h-8 rounded-md border border-border/70 bg-card px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            aria-label={`Switch to ${otherLocale.toUpperCase()}`}
+          >
+            {otherLocale.toUpperCase()}
+          </button>
+          <ThemeToggle />
+        </div>
+      </header>
+      <main className="flex flex-1 items-start justify-center px-4 pb-16 pt-6 sm:items-center sm:pt-0">{children}</main>
+    </div>
+  )
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  const pathname = usePathname() || '/'
+  if (isPublicPath(pathname)) return <BareFrame>{children}</BareFrame>
+  return <SidebarFrame>{children}</SidebarFrame>
+}
+
+function SidebarFrame({ children }: { children: ReactNode }) {
   const { t, locale, setLocale } = useTranslation()
+  const { mode } = useAuth()
   const pending = usePendingReviews()
   const otherLocale: Locale = locale === 'it' ? 'en' : 'it'
 
@@ -182,6 +234,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       label: t('nav.groups.advice'),
       items: [{ href: '/advisor', label: t('nav.advisor'), icon: Compass }],
     },
+    // the account page exists only when the API asks for a login
+    ...(mode === 'on'
+      ? [{ label: t('nav.groups.settings'), items: [{ href: '/account', label: t('nav.account'), icon: UserRound }] }]
+      : []),
   ]
 
   return (
@@ -208,6 +264,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
               <ThemeToggle />
               <StatementUpload />
+              <UserMenu />
             </div>
           </div>
           <MobileNav groups={groups} />

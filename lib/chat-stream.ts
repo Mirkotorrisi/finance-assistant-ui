@@ -3,9 +3,11 @@
  * The same events are produced whichever agent backend (claude | openai) the gateway runs.
  */
 
+import { GATEWAY_BASE_URL } from '@/lib/gateway-url'
 import { getWorkspaceId } from '@/lib/workspace'
 
-export const LLM_API_BASE_URL = process.env.NEXT_PUBLIC_LLM_API_BASE_URL ?? 'http://localhost:8000'
+/** @deprecated use GATEWAY_BASE_URL from lib/gateway-url */
+export const LLM_API_BASE_URL = GATEWAY_BASE_URL
 
 export interface AgentUiPlan {
   text: string

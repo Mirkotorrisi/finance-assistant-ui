@@ -2,6 +2,7 @@
  * Bank connections: the gateway drives the bank API (consent, sync), the finance API stores the state.
  */
 
+import { gatewayUrl } from '@/lib/gateway-url'
 import { del, get, post, put } from './http'
 import { scopeHeaders } from '@/lib/workspace'
 import type {
@@ -15,12 +16,8 @@ import type {
   SyncReport,
 } from '@/lib/types/banking'
 
-const GATEWAY_URL =
-  (typeof window === 'undefined' ? process.env.LLM_API_BASE_URL : process.env.NEXT_PUBLIC_LLM_API_BASE_URL) ??
-  'http://localhost:8000'
-
 async function gateway<T>(method: string, path: string, body?: unknown, params?: Record<string, string | undefined>): Promise<T> {
-  const url = new URL(`${GATEWAY_URL}${path}`)
+  const url = gatewayUrl(path)
   if (params) {
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') url.searchParams.set(k, v)
   }

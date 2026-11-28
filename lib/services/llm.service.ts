@@ -1,7 +1,4 @@
-const LLM_BASE_URL =
-  (typeof window === 'undefined'
-    ? process.env.LLM_API_BASE_URL
-    : process.env.NEXT_PUBLIC_LLM_API_BASE_URL) ?? 'http://localhost:8000'
+import { GATEWAY_BASE_URL as LLM_BASE_URL } from '@/lib/gateway-url'
 
 export const llmService = {
   async searchTransaction(description: string): Promise<string> {

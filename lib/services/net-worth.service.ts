@@ -2,6 +2,7 @@
  * Net worth service – maps to /api/net-worth and /api/balance-snapshots, plus the gateway's sheet reader.
  */
 
+import { GATEWAY_BASE_URL as LLM_BASE_URL } from '@/lib/gateway-url'
 import { del, get, post } from './http'
 import { scopeHeaders } from '@/lib/workspace'
 import type {
@@ -12,8 +13,6 @@ import type {
   SheetPreview,
   SnapshotInput,
 } from '@/lib/types/net-worth'
-
-const LLM_BASE_URL = process.env.NEXT_PUBLIC_LLM_API_BASE_URL ?? 'http://localhost:8000'
 
 export const netWorthService = {
   /** GET /api/net-worth – month-end balance per account, liquid / invested / total */

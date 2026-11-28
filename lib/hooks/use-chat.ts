@@ -6,6 +6,8 @@ import { storedToMessages } from '@/lib/chat-history'
 import { chatHistoryService } from '@/lib/services/chat-history.service'
 import { ApiError } from '@/lib/services/http'
 import { getOrCreateUserId } from '@/lib/user-id'
+import { randomUUID } from '@/lib/uuid'
+import { useAuth } from '@/components/layout/AuthGate'
 import type { Message, MessagePart, TextPart, ToolCallPart, UiMetadataPart } from '@/lib/types/chat'
 
 interface UseChatOptions {
@@ -24,11 +26,13 @@ export function useChat({ warm = true, sessionId: initialSessionId }: UseChatOpt
   const [isLoading, setIsLoading] = useState(false)
   const [historyLoading, setHistoryLoading] = useState(Boolean(initialSessionId))
   const [error, setError] = useState<Error | null>(null)
-  const [sessionId, setSessionId] = useState<string>(() => initialSessionId ?? crypto.randomUUID())
+  const [sessionId, setSessionId] = useState<string>(() => initialSessionId ?? randomUUID())
+  const { user } = useAuth()
   const userIdRef = useRef<string | undefined>(undefined)
   const sessionIdRef = useRef<string>(sessionId)
   const abortRef = useRef<AbortController | null>(null)
-  if (!userIdRef.current) userIdRef.current = getOrCreateUserId()
+  // logged in: the account id (the gateway takes it from the session anyway); else the browser's own id
+  userIdRef.current = user?.id ?? userIdRef.current ?? getOrCreateUserId()
   sessionIdRef.current = sessionId
 
   useEffect(() => {
@@ -68,7 +72,7 @@ export function useChat({ warm = true, sessionId: initialSessionId }: UseChatOpt
     setError(null)
     setMessages([])
     setHistoryLoading(false)
-    setSessionId(crypto.randomUUID())
+    setSessionId(randomUUID())
   }, [])
 
   /** Show a stored conversation and continue it (the gateway replays its transcript to the agent). */
@@ -98,7 +102,7 @@ export function useChat({ warm = true, sessionId: initialSessionId }: UseChatOpt
     setMessages((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         role: 'user',
         parts: [{ type: 'text', text: userText } as TextPart],
         createdAt: new Date(),
@@ -106,7 +110,7 @@ export function useChat({ warm = true, sessionId: initialSessionId }: UseChatOpt
     ])
     setIsLoading(true)
 
-    const assistantId = crypto.randomUUID()
+    const assistantId = randomUUID()
     const toolCalls: string[] = []
     let text = ''
     let components: unknown[] = []

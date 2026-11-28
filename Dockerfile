@@ -3,43 +3,40 @@ FROM node:20-alpine AS deps
 RUN apk add --no-cache libc6-compat python3 make g++
 WORKDIR /app
 
-# Install dependencies based on the preferred package manager
 COPY package.json package-lock.json* ./
 RUN npm ci
 
-# Rebuild the source code only when needed
+# Build the standalone server
 FROM node:20-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# NEXT_PUBLIC_* vars are baked into the JS bundle at build time, not runtime.
-# They must be declared as ARGs and injected here before `npm run build`.
-ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8081
-ARG NEXT_PUBLIC_LLM_API_BASE_URL=http://localhost:8000
+# The browser talks only to this server: `/api/*` and `/gateway/*` are proxied to the other services at runtime
+# (API_INTERNAL_URL / GATEWAY_INTERNAL_URL, see next.config.mjs), so nothing has to be baked into the bundle.
+# The two NEXT_PUBLIC_* ARGs stay as optional overrides (a static export, or services reached directly from the
+# browser); leave them empty for the proxied setup.
+ARG NEXT_PUBLIC_API_BASE_URL=
+ARG NEXT_PUBLIC_LLM_API_BASE_URL=
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_LLM_API_BASE_URL=$NEXT_PUBLIC_LLM_API_BASE_URL
 
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV BUILD_STANDALONE=true
+# (output is always standalone, see next.config.mjs)
 
 RUN npm run build
 
-# Production image, copy all the files and run next
+# Production image
 FROM node:20-alpine AS runner
 WORKDIR /app
 
-ENV NODE_ENV production
-# Uncomment the following line in case you want to disable telemetry during runtime.
-ENV NEXT_TELEMETRY_DISABLED 1
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
 COPY --from=builder /app/public ./public
-
-# Automatically leverage output traces to reduce image size
-# https://nextjs.org/docs/advanced-features/output-file-tracing
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
@@ -47,8 +44,15 @@ USER nextjs
 
 EXPOSE 3000
 
-ENV PORT 3000
+# Runtime configuration (set by compose / the PaaS):
+#   PORT                  the port to listen on (default 3000)
+#   HOSTNAME              must be 0.0.0.0 in a container, or the standalone server binds to localhost only
+#   API_INTERNAL_URL      where this server reaches finance-assistant-api   (e.g. http://api:8080)
+#   GATEWAY_INTERNAL_URL  where this server reaches the agent gateway       (e.g. http://agent:8000)
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+ENV API_INTERNAL_URL=http://api:8080
+ENV GATEWAY_INTERNAL_URL=http://agent:8000
 
 # server.js is created by next build from the standalone output
-# https://nextjs.org/docs/pages/api-reference/next-config-js/output
 CMD ["node", "server.js"]
