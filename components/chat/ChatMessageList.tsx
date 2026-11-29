@@ -24,7 +24,7 @@ export function ChatMessageList({ messages, isLoading = false, onPrompt }: ChatM
 
   return (
     <ScrollArea className="flex-1 h-full">
-      <div className="px-4 py-6 space-y-6">
+      <div className="space-y-5 px-3 py-4 sm:space-y-6 sm:px-4 sm:py-6">
         {messages.length === 0 && !isLoading && (
           <div className="enter flex min-h-[60vh] flex-col items-center justify-center gap-7 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-border/80 bg-card shadow-card">

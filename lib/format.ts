@@ -57,6 +57,19 @@ export function formatDate(dateStr: string | undefined): string {
   return date.toLocaleDateString(formatLocale, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+/**
+ * The date as a table cell wants it: "23 nov" within the current year, "23 nov 2025" otherwise.
+ * `today` is injectable for tests.
+ */
+export function formatDateShort(dateStr: string | undefined, today: Date = new Date()): string {
+  if (!dateStr) return ''
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr)
+  const date = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return dateStr
+  const sameYear = date.getFullYear() === today.getFullYear()
+  return date.toLocaleDateString(formatLocale, sameYear ? { month: 'short', day: 'numeric' } : { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
 /** Short axis number (12 mila, 1,5 Mln) without currency or decimals noise. */
 export function formatCompact(value: number): string {
   return new Intl.NumberFormat(formatLocale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)

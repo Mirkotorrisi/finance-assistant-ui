@@ -13,6 +13,9 @@
   /* notch and home indicator of a phone in standalone (home-screen) mode; 0 everywhere else */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* the top bar and, below lg, the horizontal nav under it: every "full height minus chrome" reads these */
+  --header-h: 3.5rem;
+  --nav-h: 2.75rem;
   --radius: 0.5rem;
 
   --background: oklch(0.975 0.003 250);
@@ -286,4 +289,15 @@
     scroll-behavior: auto !important;
   }
   .lift:hover { transform: none; }
+}
+
+@media (min-width: 640px) {
+  :root {
+    --header-h: 4rem;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --nav-h: 0px;
+  }
 }

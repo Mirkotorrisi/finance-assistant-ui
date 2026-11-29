@@ -3,9 +3,10 @@
 import { AlertTriangle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, frozenRight, tableBleed } from '@/components/ui/table'
 import { useTranslation } from '@/lib/i18n'
-import { formatCurrency, formatDate, formatSignedCurrency } from '@/lib/format'
+import { formatCurrency, formatDateShort, formatSignedCurrency } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { avgCost, basisKey, needsAttention } from '@/lib/portfolio'
 import type { ValuedPosition } from '@/lib/types/portfolio'
 import { resultColor } from './InvestmentsView'
@@ -18,15 +19,15 @@ export function BrokerPositions({ positions, onEdit }: { positions: ValuedPositi
   const { t } = useTranslation()
   if (positions.length === 0) return <p className="text-sm text-muted-foreground">{t('portfolio.noPositions')}</p>
   return (
-    <div className="overflow-x-auto">
+    <div className={tableBleed}>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('portfolio.col.instrument')}</TableHead>
+            <TableHead className={frozenLeft}>{t('portfolio.col.instrument')}</TableHead>
             <TableHead className="text-right">{t('portfolio.col.quantity')}</TableHead>
             <TableHead className="text-right">{t('portfolio.col.avgCost')}</TableHead>
             <TableHead className="text-right">{t('portfolio.col.price')}</TableHead>
-            <TableHead className="text-right">{t('portfolio.col.value')}</TableHead>
+            <TableHead className={cn(frozenRight, 'text-right')}>{t('portfolio.col.value')}</TableHead>
             <TableHead className="text-right">{t('portfolio.col.unrealized')}</TableHead>
             <TableHead>{t('portfolio.col.assetClass')}</TableHead>
             <TableHead>{t('portfolio.col.basis')}</TableHead>
@@ -38,9 +39,9 @@ export function BrokerPositions({ positions, onEdit }: { positions: ValuedPositi
             const attention = needsAttention(p)
             return (
               <TableRow key={p.key}>
-                <TableCell className="min-w-56">
-                  <p className="font-medium">{p.name}</p>
-                  <p className="text-xs text-muted-foreground">{[p.isin, p.symbol].filter(Boolean).join(' · ')}</p>
+                <TableCell className={cn(frozenLeft, 'max-w-[42vw] sm:min-w-56 sm:max-w-none')}>
+                  <p className="truncate font-medium" title={p.name}>{p.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{[p.isin, p.symbol].filter(Boolean).join(' · ')}</p>
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{p.quantity ?? '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{avg !== null ? money(avg, p.price_currency) : '—'}</TableCell>
@@ -48,11 +49,11 @@ export function BrokerPositions({ positions, onEdit }: { positions: ValuedPositi
                   {p.price !== null ? (
                     <span className={p.stale ? 'text-warning' : undefined} title={p.stale ? t('portfolio.stale') : undefined}>
                       {money(p.price, p.price_currency)}
-                      <span className="block text-xs text-muted-foreground">{formatDate(p.price_date ?? undefined)}{p.fx ? ` · ${t('portfolio.fx')} ${p.fx}` : ''}</span>
+                      <span className="num block text-xs text-muted-foreground">{formatDateShort(p.price_date ?? undefined)}{p.fx ? ` · ${t('portfolio.fx')} ${p.fx}` : ''}</span>
                     </span>
                   ) : '—'}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{p.value !== null ? formatCurrency(p.value) : '—'}</TableCell>
+                <TableCell className={cn(frozenRight, 'whitespace-nowrap text-right font-medium tabular-nums')}>{p.value !== null ? formatCurrency(p.value) : '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">
                   {p.unrealized !== null && p.price_basis !== 'cost' ? (
                     <span style={{ color: resultColor(p.unrealized) }}>{formatSignedCurrency(p.unrealized)}</span>

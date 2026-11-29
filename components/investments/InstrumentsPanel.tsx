@@ -5,9 +5,10 @@ import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, tableBleed } from '@/components/ui/table'
 import { useTranslation } from '@/lib/i18n'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { formatCurrency, formatDateShort } from '@/lib/format'
 import { portfolioService } from '@/lib/services/portfolio.service'
 import { ASSET_CLASSES, INSTRUMENT_TYPES, VALUATIONS } from '@/lib/types/portfolio'
 import type { AssetClass, Instrument, InstrumentType, InstrumentUpdate, ResolveReport, Valuation } from '@/lib/types/portfolio'
@@ -85,11 +86,11 @@ export function InstrumentsPanel({ instruments, highlight, onChanged }: { instru
           </ul>
         </div>
       )}
-      <div className="overflow-x-auto">
+      <div className={tableBleed}>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('portfolio.col.instrument')}</TableHead>
+              <TableHead className={frozenLeft}>{t('portfolio.col.instrument')}</TableHead>
               <TableHead>{t('portfolio.instruments.type')}</TableHead>
               <TableHead>{t('portfolio.col.assetClass')}</TableHead>
               <TableHead>{t('portfolio.instruments.valuation')}</TableHead>
@@ -101,9 +102,9 @@ export function InstrumentsPanel({ instruments, highlight, onChanged }: { instru
           <TableBody>
             {instruments.map((inst) => (
               <TableRow key={inst.id} ref={inst.id === highlight ? rowRef : undefined} className={inst.id === highlight ? 'bg-warning/10' : undefined}>
-                <TableCell className="min-w-56">
-                  <p className="font-medium">{inst.name}</p>
-                  <p className="text-xs text-muted-foreground">{inst.isin ?? inst.key}{inst.last_error && <span className="text-warning"> · {inst.last_error}</span>}</p>
+                <TableCell className={cn(frozenLeft, 'max-w-[42vw] sm:min-w-56 sm:max-w-none')}>
+                  <p className="truncate font-medium" title={inst.name}>{inst.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{inst.isin ?? inst.key}{inst.last_error && <span className="text-warning"> · {inst.last_error}</span>}</p>
                 </TableCell>
                 <TableCell>
                   <Select value={inst.type} onChange={(e) => save(inst.id, { type: e.target.value as InstrumentType })} className="h-8 w-auto text-xs" aria-label={t('portfolio.instruments.type')}>
@@ -142,7 +143,7 @@ export function InstrumentsPanel({ instruments, highlight, onChanged }: { instru
                   ) : '—'}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right text-xs tabular-nums">
-                  {inst.last_price ? `${formatCurrency(inst.last_price.close, inst.last_price.currency)} · ${formatDate(inst.last_price.date)}` : '—'}
+                  {inst.last_price ? `${formatCurrency(inst.last_price.close, inst.last_price.currency)} · ${formatDateShort(inst.last_price.date)}` : '—'}
                 </TableCell>
               </TableRow>
             ))}

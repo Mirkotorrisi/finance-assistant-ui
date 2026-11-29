@@ -6,10 +6,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, frozenRight, tableBleed } from '@/components/ui/table'
 import { accountTypeFor, consentDaysLeft, consentState, isTradeRepublic, summarizeReport } from '@/lib/banking'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateShort } from '@/lib/format'
 import { useTranslation } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 import { bankingService } from '@/lib/services/banking.service'
 import type { Account } from '@/lib/types/account'
 import type { BankAccountLink, BankConnection, SyncReport } from '@/lib/types/banking'
@@ -166,12 +167,13 @@ export function ConnectionCard({ connection, accounts, onChanged, onAccountsChan
           </p>
         )}
 
+        <div className={tableBleed}>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('banking.card.colAccount')}</TableHead>
+              <TableHead className={frozenLeft}>{t('banking.card.colAccount')}</TableHead>
               <TableHead>{t('banking.card.colType')}</TableHead>
-              <TableHead className="text-right">{t('banking.card.colBalance')}</TableHead>
+              <TableHead className={cn(frozenRight, 'text-right')}>{t('banking.card.colBalance')}</TableHead>
               <TableHead>{t('banking.card.colMapping')}</TableHead>
               <TableHead>{t('banking.card.colEnabled')}</TableHead>
             </TableRow>
@@ -179,19 +181,19 @@ export function ConnectionCard({ connection, accounts, onChanged, onAccountsChan
           <TableBody>
             {connection.accounts.map((link) => (
               <TableRow key={link.id}>
-                <TableCell>
-                  <div className="font-medium">{link.label ?? '—'}</div>
-                  <div className="text-xs text-muted-foreground">{link.iban_masked ?? ''}</div>
+                <TableCell className={cn(frozenLeft, 'max-w-[42vw] sm:max-w-none')}>
+                  <div className="truncate font-medium">{link.label ?? '—'}</div>
+                  <div className="truncate text-xs text-muted-foreground">{link.iban_masked ?? ''}</div>
                 </TableCell>
                 <TableCell className="text-xs">
                   {link.cash_account_type ? t(`banking.accountType.${link.cash_account_type}`) : '—'}
                   {link.currency ? ` · ${link.currency}` : ''}
                 </TableCell>
-                <TableCell className="text-right text-sm">
+                <TableCell className={cn(frozenRight, 'whitespace-nowrap text-right text-sm')}>
                   {link.last_balance !== null ? (
                     <>
                       {formatCurrency(link.last_balance, link.currency ?? 'EUR')}
-                      <div className="text-xs text-muted-foreground">{formatDate(link.last_balance_date ?? undefined)}</div>
+                      <div className="num text-xs text-muted-foreground">{formatDateShort(link.last_balance_date ?? undefined)}</div>
                     </>
                   ) : (
                     <span className="text-muted-foreground">—</span>
@@ -228,6 +230,7 @@ export function ConnectionCard({ connection, accounts, onChanged, onAccountsChan
             ))}
           </TableBody>
         </Table>
+        </div>
       </CardContent>
     </Card>
   )

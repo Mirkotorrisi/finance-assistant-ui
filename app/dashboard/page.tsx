@@ -85,7 +85,7 @@ export default function DashboardPage() {
         }
       />
 
-      <PageBody className="space-y-5">
+      <PageBody className="space-y-4 sm:space-y-5">
         <SummaryCards />
         <InvestmentsSummary />
 
@@ -100,8 +100,8 @@ export default function DashboardPage() {
             </TabsList>
           </div>
 
-          <TabsContent value="overview" className="space-y-5">
-            <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+          <TabsContent value="overview" className="space-y-4 sm:space-y-5">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 sm:gap-5">
               <div className="xl:col-span-2 [&>div]:h-full">
                 <MonthlyBarChart />
               </div>
@@ -123,7 +123,7 @@ export default function DashboardPage() {
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 {t('dashboard.filters.title')}
               </span>
-              <div className="space-y-1">
+              <div className="min-w-[8.5rem] flex-1 space-y-1 sm:flex-none">
                 <Label htmlFor="start_date" className="eyebrow">
                   {t('common.from')}
                 </Label>
@@ -132,11 +132,11 @@ export default function DashboardPage() {
                   type="date"
                   value={draft.start_date ?? ""}
                   onChange={(e) => setDraft((prev) => ({ ...prev, start_date: e.target.value }))}
-                  className="num h-9 w-40 text-sm"
+                  className="num h-9 w-full text-sm sm:w-40"
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="min-w-[8.5rem] flex-1 space-y-1 sm:flex-none">
                 <Label htmlFor="end_date" className="eyebrow">
                   {t('common.to')}
                 </Label>
@@ -145,7 +145,7 @@ export default function DashboardPage() {
                   type="date"
                   value={draft.end_date ?? ""}
                   onChange={(e) => setDraft((prev) => ({ ...prev, end_date: e.target.value }))}
-                  className="num h-9 w-40 text-sm"
+                  className="num h-9 w-full text-sm sm:w-40"
                 />
               </div>
 

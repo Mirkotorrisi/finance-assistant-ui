@@ -128,7 +128,7 @@ function MobileNav({ groups }: { groups: NavGroup[] }) {
   return (
     <nav
       aria-label="Main"
-      className="flex gap-1 overflow-x-auto border-b border-border/70 bg-background px-3 py-2 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+      className="flex h-[var(--nav-h)] items-center gap-1 overflow-x-auto border-b border-border/70 bg-background px-3 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
     >
       {items.map(({ href, label, icon: Icon, badge }) => {
         const active = pathname === href || pathname.startsWith(href + '/')
@@ -246,7 +246,7 @@ function SidebarFrame({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 pt-[var(--safe-top)] backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
-          <div className="flex h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6">
+          <div className="flex h-[var(--header-h)] items-center gap-2 px-3 sm:gap-3 sm:px-6">
             <Link href="/chat" className="flex items-center gap-2.5 lg:hidden">
               <BrandMark />
               <span className="hidden text-[15px] font-semibold tracking-tight sm:block">Finance AI</span>

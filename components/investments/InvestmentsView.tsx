@@ -6,12 +6,13 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, frozenRight, tableBleed } from '@/components/ui/table'
 import { AlertCircle, Info } from 'lucide-react'
 import { investmentsService } from '@/lib/services/investments.service'
 import { formatCompact, formatCurrency, formatSignedCurrency } from '@/lib/format'
 import { SERIES_COLORS } from '@/lib/chart-colors'
 import { useTranslation } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 import type { Portfolio } from '@/lib/types/investments'
 import { MarketValueView } from './MarketValueView'
 
@@ -131,24 +132,24 @@ export function InvestmentsView() {
           <CardTitle>{t('investments.positions')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className={tableBleed}>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('investments.instrument')}</TableHead>
+                  <TableHead className={frozenLeft}>{t('investments.instrument')}</TableHead>
                   <TableHead>{t('investments.status')}</TableHead>
                   <TableHead className="text-right">{t('investments.colInvested')}</TableHead>
                   <TableHead className="text-right">{t('investments.colReturned')}</TableHead>
-                  <TableHead className="text-right">{t('investments.colResult')}</TableHead>
+                  <TableHead className={cn(frozenRight, 'text-right')}>{t('investments.colResult')}</TableHead>
                   <TableHead className="text-right">{t('investments.colHeld')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {positions.map((p) => (
                   <TableRow key={p.key}>
-                    <TableCell className="min-w-56">
-                      <p className="font-medium">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">
+                    <TableCell className={cn(frozenLeft, 'max-w-[42vw] sm:min-w-56 sm:max-w-none')}>
+                      <p className="truncate font-medium" title={p.name}>{p.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
                         {[p.isin, t('investments.trades', { n: p.trades }), p.quantity ? `${t('investments.quantity')} ${p.quantity}` : null]
                           .filter(Boolean)
                           .join(' · ')}
@@ -161,7 +162,7 @@ export function InvestmentsView() {
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">{formatCurrency(p.invested)}</TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">{formatCurrency(p.proceeds + p.dividends)}</TableCell>
-                    <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
+                    <TableCell className={cn(frozenRight, 'whitespace-nowrap text-right font-medium tabular-nums')}>
                       {p.result === null ? (
                         <span
                           className="text-xs font-normal text-muted-foreground"

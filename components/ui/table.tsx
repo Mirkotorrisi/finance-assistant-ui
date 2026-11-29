@@ -2,6 +2,20 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/**
+ * Phone helpers for wide tables (below `sm` the table scrolls sideways inside the card):
+ * - `tableBleed` on the wrapper lets the scroll area use the card's horizontal padding (CardContent is p-4 on phones);
+ * - `frozenLeft` / `frozenRight` pin a column (header and cells) to the edges of the scroll area, opaque, with a
+ *   hairline where the other columns slide under it; from `sm` up they are ordinary cells again.
+ */
+export const tableBleed = "-mx-4 px-2 sm:mx-0 sm:px-0"
+export const frozenLeft =
+  "sticky left-0 z-10 bg-card shadow-[inset_-1px_0_0_var(--border)] sm:static sm:z-auto sm:bg-transparent sm:shadow-none"
+export const frozenRight =
+  "sticky right-0 z-10 bg-card shadow-[inset_1px_0_0_var(--border)] sm:static sm:z-auto sm:bg-transparent sm:shadow-none"
+/** A column that phones do without (its content usually moves under the frozen first column). */
+export const phoneHidden = "hidden sm:table-cell"
+
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
@@ -73,7 +87,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-10 px-3 text-left align-middle text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground [&:has([role=checkbox])]:pr-0",
+      "h-9 px-2 text-left align-middle text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground sm:h-10 sm:px-3 [&:has([role=checkbox])]:pr-0",
       className
     )}
     {...props}
@@ -87,7 +101,7 @@ const TableCell = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <td
     ref={ref}
-    className={cn("px-3 py-2.5 align-middle [&:has([role=checkbox])]:pr-0", className)}
+    className={cn("px-2 py-2 align-middle sm:px-3 sm:py-2.5 [&:has([role=checkbox])]:pr-0", className)}
     {...props}
   />
 ))

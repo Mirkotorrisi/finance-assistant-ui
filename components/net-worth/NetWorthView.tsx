@@ -5,16 +5,17 @@ import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, X
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, frozenRight, tableBleed } from '@/components/ui/table'
 import { AlertCircle, FileSpreadsheet, Info, Plus } from 'lucide-react'
 import { SnapshotForm } from '@/components/net-worth/SnapshotForm'
 import { SheetImport } from '@/components/net-worth/SheetImport'
 import { resultColor } from '@/components/investments/InvestmentsView'
 import { netWorthService } from '@/lib/services/net-worth.service'
 import { investmentsService } from '@/lib/services/investments.service'
-import { formatCompact, formatCurrency, formatSignedCurrency } from '@/lib/format'
+import { formatDateShort, formatCompact, formatCurrency, formatSignedCurrency } from '@/lib/format'
 import { SERIES_COLORS } from '@/lib/chart-colors'
 import { useTranslation } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 import type { BalanceSnapshot, NetWorth } from '@/lib/types/net-worth'
 import type { Portfolio } from '@/lib/types/investments'
 
@@ -229,21 +230,21 @@ export function NetWorthView() {
             <CardTitle>{t('netWorth.tableTitle')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            <div className={tableBleed}>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('netWorth.month')}</TableHead>
+                    <TableHead className={frozenLeft}>{t('netWorth.month')}</TableHead>
                     {accounts.map((a) => (
                       <TableHead key={a.id} className="whitespace-nowrap text-right">{a.name}</TableHead>
                     ))}
-                    <TableHead className="text-right">{t('netWorth.total')}</TableHead>
+                    <TableHead className={cn(frozenRight, 'text-right')}>{t('netWorth.total')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {[...months].reverse().map((m) => (
                     <TableRow key={m.month}>
-                      <TableCell className="whitespace-nowrap font-medium">{m.label}</TableCell>
+                      <TableCell className={cn(frozenLeft, 'whitespace-nowrap font-medium')}>{m.label}</TableCell>
                       {accounts.map((a) => {
                         const cell = m.balances[String(a.id)]
                         const title = {
@@ -263,7 +264,7 @@ export function NetWorthView() {
                           </TableCell>
                         )
                       })}
-                      <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatCurrency(m.total)}</TableCell>
+                      <TableCell className={cn(frozenRight, 'whitespace-nowrap text-right font-semibold tabular-nums')}>{formatCurrency(m.total)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -278,13 +279,13 @@ export function NetWorthView() {
             <CardTitle>{t('netWorth.snapshotsTitle')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            <div className={tableBleed}>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('netWorth.date')}</TableHead>
+                    <TableHead className={frozenLeft}>{t('netWorth.date')}</TableHead>
                     <TableHead>{t('netWorth.account')}</TableHead>
-                    <TableHead className="text-right">{t('netWorth.balance')}</TableHead>
+                    <TableHead className={cn(frozenRight, 'text-right')}>{t('netWorth.balance')}</TableHead>
                     <TableHead>{t('netWorth.status')}</TableHead>
                     <TableHead>{t('netWorth.note')}</TableHead>
                     <TableHead />
@@ -293,9 +294,9 @@ export function NetWorthView() {
                 <TableBody>
                   {(showAll ? [...snapshots].reverse() : [...snapshots].reverse().slice(0, SNAPSHOT_ROWS)).map((s) => (
                     <TableRow key={s.id}>
-                      <TableCell className="whitespace-nowrap">{s.date}</TableCell>
+                      <TableCell className={cn(frozenLeft, 'num whitespace-nowrap')}>{formatDateShort(s.date)}</TableCell>
                       <TableCell className="whitespace-nowrap">{s.account_name}</TableCell>
-                      <TableCell className="whitespace-nowrap text-right tabular-nums">{formatCurrency(s.balance)}</TableCell>
+                      <TableCell className={cn(frozenRight, 'whitespace-nowrap text-right tabular-nums')}>{formatCurrency(s.balance)}</TableCell>
                       <TableCell>{statusBadge(s)}</TableCell>
                       <TableCell className="min-w-40 text-sm text-muted-foreground">{s.note}</TableCell>
                       <TableCell className="whitespace-nowrap text-right">

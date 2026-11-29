@@ -152,7 +152,7 @@ export function SummaryCards({ title }: SummaryCardsProps) {
     return (
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[...Array(4)].map((_, i) => (
-          <Card key={i} className="p-5">
+          <Card key={i} className="p-4 sm:p-5">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="mt-4 h-7 w-36" />
             <Skeleton className="mt-3 h-3 w-20" />
@@ -216,7 +216,12 @@ export function SummaryCards({ title }: SummaryCardsProps) {
         {cards.map((card, i) => (
           <Card
             key={card.label}
-            className={cn('enter relative overflow-hidden p-5', card.hero && 'col-span-2 bg-primary text-primary-foreground xl:col-span-1 dark:bg-card dark:text-card-foreground')}
+            className={cn(
+              'enter relative overflow-hidden p-4 sm:p-5',
+              card.hero && 'col-span-2 bg-primary text-primary-foreground xl:col-span-1 dark:bg-card dark:text-card-foreground',
+              // two columns below xl: the hero takes the first row, the last card the fourth, no orphan half-row
+              i === cards.length - 1 && 'col-span-2 xl:col-span-1',
+            )}
             style={{ '--i': i } as React.CSSProperties}
           >
             <div className="flex items-start justify-between gap-3">

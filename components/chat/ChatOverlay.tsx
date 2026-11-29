@@ -38,7 +38,7 @@ export function ChatOverlay({ open, onClose }: ChatOverlayProps) {
       <div
         aria-hidden="true"
         className={cn(
-          'fixed inset-0 top-[calc(4rem+var(--safe-top))] bg-background/60 backdrop-blur-sm z-40 sm:hidden transition-opacity duration-300',
+          'fixed inset-0 top-[calc(var(--header-h)+var(--safe-top))] bg-background/60 backdrop-blur-sm z-40 sm:hidden transition-opacity duration-300',
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
         onClick={onClose}
@@ -52,7 +52,7 @@ export function ChatOverlay({ open, onClose }: ChatOverlayProps) {
         role="complementary"
         aria-label={t('chat.overlay.ariaLabel')}
         className={cn(
-          'fixed right-0 top-[calc(4rem+var(--safe-top))] bottom-0 z-50 flex flex-col pb-[var(--safe-bottom)]',
+          'fixed right-0 top-[calc(var(--header-h)+var(--safe-top))] bottom-0 z-50 flex flex-col pb-[var(--safe-bottom)]',
           'w-full sm:w-[380px]',
           'bg-background border-l border-border/60',
           'transition-transform duration-300 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]',

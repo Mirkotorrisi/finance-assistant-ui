@@ -2,23 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, frozenRight, phoneHidden, tableBleed } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { AlertCircle, CheckCircle, FileText, PackageSearch } from 'lucide-react'
 import { amazonService } from '@/lib/services/amazon.service'
 import { categoryColor } from '@/lib/chart-colors'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { formatCurrency, formatDateShort } from '@/lib/format'
 import type { AmazonJobStatus, AmazonUploadResult } from '@/lib/types/amazon'
 import { PageBody, PageHeader } from '@/components/layout/PageHeader'
 import { useTranslation } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 
 type UploadState = 'idle' | 'uploading' | 'processing' | 'success' | 'error'
 
@@ -206,11 +200,11 @@ export default function AmazonImportPage() {
               <CardTitle>{t('amazonImport.updatedTableTitle')}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className={tableBleed}>
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t('amazonImport.headers.products')}</TableHead>
+                      <TableHead className={frozenLeft}>{t('amazonImport.headers.products')}</TableHead>
                       <TableHead>{t('amazonImport.headers.oldCategory')}</TableHead>
                       <TableHead>{t('amazonImport.headers.newCategory')}</TableHead>
                     </TableRow>
@@ -218,7 +212,7 @@ export default function AmazonImportPage() {
                   <TableBody>
                     {result.updated_transactions.map((tx) => (
                       <TableRow key={tx.transaction_id}>
-                        <TableCell className="max-w-xs truncate" title={tx.products.join(', ')}>
+                        <TableCell className={cn(frozenLeft, 'max-w-[42vw] truncate sm:max-w-xs')} title={tx.products.join(', ')}>
                           {tx.products.join(', ')}
                         </TableCell>
                         <TableCell>
@@ -263,24 +257,25 @@ export default function AmazonImportPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className={tableBleed}>
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t('amazonImport.headers.date')}</TableHead>
-                      <TableHead>{t('amazonImport.headers.products')}</TableHead>
-                      <TableHead className="text-right">{t('amazonImport.headers.amount')}</TableHead>
+                      <TableHead className={phoneHidden}>{t('amazonImport.headers.date')}</TableHead>
+                      <TableHead className={frozenLeft}>{t('amazonImport.headers.products')}</TableHead>
+                      <TableHead className={cn(frozenRight, 'text-right')}>{t('amazonImport.headers.amount')}</TableHead>
                       <TableHead>{t('amazonImport.headers.reason')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {result.unmatched_orders.map((order) => (
                       <TableRow key={order.order_id}>
-                        <TableCell className="whitespace-nowrap">{formatDate(order.order_date)}</TableCell>
-                        <TableCell className="max-w-xs truncate" title={order.products.join(', ')}>
-                          {order.products.join(', ')}
+                        <TableCell className={cn(phoneHidden, 'num whitespace-nowrap')}>{formatDateShort(order.order_date)}</TableCell>
+                        <TableCell className={cn(frozenLeft, 'max-w-[42vw] sm:max-w-xs')}>
+                          <span className="block truncate" title={order.products.join(', ')}>{order.products.join(', ')}</span>
+                          <span className="num mt-0.5 block text-[11px] leading-none text-muted-foreground sm:hidden">{formatDateShort(order.order_date)}</span>
                         </TableCell>
-                        <TableCell className="text-right font-medium">
+                        <TableCell className={cn(frozenRight, 'num whitespace-nowrap text-right font-medium')}>
                           {formatCurrency(order.total_amount)}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">

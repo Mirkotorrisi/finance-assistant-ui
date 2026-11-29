@@ -37,21 +37,21 @@ function ChatWorkbench({ sessionId }: { sessionId?: string }) {
   }
 
   return (
-    // the header is 4rem plus the phone's top inset; below lg the horizontal nav adds another 3rem (+ its border)
-    <div className="flex h-[calc(100dvh-7rem-1px-var(--safe-top)-var(--safe-bottom))] lg:h-[calc(100vh-4rem-var(--safe-top))]">
+    // full height minus the top bar, the phone's inset and, below lg, the horizontal nav (+ its border)
+    <div className="flex h-[calc(100dvh-var(--header-h)-var(--nav-h)-1px-var(--safe-top)-var(--safe-bottom))] lg:h-[calc(100vh-var(--header-h)-var(--safe-top))]">
       {/* one history panel: a column on desktop, a drawer below it */}
       <div
         aria-hidden="true"
         onClick={() => setDrawer(false)}
         className={cn(
-          'fixed inset-0 top-[calc(4rem+var(--safe-top))] z-40 bg-background/60 backdrop-blur-sm transition-opacity lg:hidden',
+          'fixed inset-0 top-[calc(var(--header-h)+var(--safe-top))] z-40 bg-background/60 backdrop-blur-sm transition-opacity lg:hidden',
           drawer ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       />
       <aside
         aria-label={t('chat.history.title')}
         className={cn(
-          'fixed bottom-0 left-0 top-[calc(4rem+var(--safe-top))] z-50 w-80 max-w-[85vw] border-r border-sidebar-border bg-sidebar shadow-2xl transition-transform duration-300 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]',
+          'fixed bottom-0 left-0 top-[calc(var(--header-h)+var(--safe-top))] z-50 w-80 max-w-[85vw] border-r border-sidebar-border bg-sidebar shadow-2xl transition-transform duration-300 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)]',
           'lg:static lg:z-auto lg:w-72 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:bg-sidebar/60 lg:shadow-none lg:transition-none',
           drawer ? 'translate-x-0' : '-translate-x-full',
         )}
@@ -69,7 +69,7 @@ function ChatWorkbench({ sessionId }: { sessionId?: string }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 px-4 pt-3 lg:hidden">
+        <div className="flex items-center gap-2 px-3 pt-2 lg:hidden">
           <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => setDrawer(true)}>
             <History className="h-3.5 w-3.5" />
             {t('chat.history.open')}

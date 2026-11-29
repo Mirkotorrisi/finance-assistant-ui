@@ -10,11 +10,15 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  frozenLeft,
+  frozenRight,
+  phoneHidden,
+  tableBleed,
 } from '@/components/ui/table'
 import { distinctColors } from '@/lib/chart-colors'
 import { transactionsService } from '@/lib/services/transactions.service'
 import { accountsService } from '@/lib/services/accounts.service'
-import { formatCurrency, formatDate, formatSignedCurrency } from '@/lib/format'
+import { formatCurrency, formatDateShort, formatSignedCurrency } from '@/lib/format'
 import {
   DEFAULT_SORT,
   accountOptions,
@@ -111,26 +115,29 @@ function SortableHead({
   label,
   sort,
   onSort,
+  align,
   className,
 }: {
   column: SortKey
   label: string
   sort: SortState
   onSort: (key: SortKey) => void
+  align?: 'right'
+  /** Goes to the <th> only (visibility, stickiness). */
   className?: string
 }) {
   const { t } = useTranslation()
   const active = sort.key === column
   const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
   return (
-    <TableHead className={className} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+    <TableHead className={cn(align === 'right' && 'text-right', className)} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
       <button
         type="button"
         onClick={() => onSort(column)}
         title={t('transactions.sortBy', { column: label })}
         className={cn(
           'group/sort inline-flex items-center gap-1 rounded-sm -mx-1 px-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          className?.includes('text-right') && 'flex-row-reverse',
+          align === 'right' && 'flex-row-reverse',
           active && 'text-foreground',
         )}
       >
@@ -290,7 +297,7 @@ export function TransactionsTable({ title, params, focusCategory }: Transactions
           </div>
         )}
         {!loading && !error && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border/70 bg-muted/30 px-4 py-2.5">
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 sm:mb-4 sm:gap-x-6 sm:gap-y-2 sm:px-4 sm:py-2.5">
             <span className="eyebrow">{t('transactions.totalsTitle')}</span>
             <span className="flex items-baseline gap-1.5">
               <span className="text-xs text-muted-foreground">{t('charts.expenses')}</span>
@@ -318,26 +325,32 @@ export function TransactionsTable({ title, params, focusCategory }: Transactions
         ) : visibleTransactions.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('transactions.noData')}</p>
         ) : (
-          <div className="-mx-5 overflow-x-auto border-t border-border/70 px-5 pt-1 sm:-mx-0 sm:px-0">
+          <div className={cn(tableBleed, 'border-t border-border/70 pt-1')}>
+            {/* Phones: the description (date and account under it) is frozen on the left and the amount on the right,
+                the category scrolls between them; date and account columns and the search button appear from sm up. */}
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortableHead column="date" label={t('transactions.headers.date')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-                  <SortableHead column="description" label={t('transactions.headers.description')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-                  <SortableHead column="account" label={t('transactions.headers.account')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
+                  <SortableHead column="date" label={t('transactions.headers.date')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} className={phoneHidden} />
+                  <SortableHead column="description" label={t('transactions.headers.description')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} className={frozenLeft} />
+                  <SortableHead column="account" label={t('transactions.headers.account')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} className={phoneHidden} />
                   <SortableHead column="category" label={t('transactions.headers.category')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} />
-                  <SortableHead column="amount" label={t('transactions.headers.amount')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} className="text-right" />
-                  <TableHead className="w-0" />
+                  <SortableHead column="amount" label={t('transactions.headers.amount')} sort={sort} onSort={(k) => setSort((s) => nextSort(s, k))} align="right" className={frozenRight} />
+                  <TableHead className={cn(phoneHidden, 'w-0')} />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visibleTransactions.map((tx) => (
                   <TableRow key={tx.id} className="group">
-                    <TableCell className="num whitespace-nowrap text-muted-foreground">{formatDate(tx.date)}</TableCell>
-                    <TableCell className="max-w-[520px]">
+                    <TableCell className={cn(phoneHidden, 'num whitespace-nowrap text-muted-foreground')}>{formatDateShort(tx.date)}</TableCell>
+                    <TableCell className={cn(frozenLeft, 'max-w-[42vw] sm:max-w-[520px]')}>
                       <span className="block truncate" title={tx.description}>{tx.description}</span>
+                      {/* phones: date and account under the description, so only the category scrolls */}
+                      <span className="num mt-0.5 block truncate text-[11px] leading-none text-muted-foreground sm:hidden">
+                        {formatDateShort(tx.date)} · {accountName(tx)}
+                      </span>
                     </TableCell>
-                    <TableCell className="max-w-[180px] whitespace-nowrap text-xs text-muted-foreground">
+                    <TableCell className={cn(phoneHidden, 'max-w-[180px] whitespace-nowrap text-xs text-muted-foreground')}>
                       <span className="block truncate" title={accountName(tx)}>{accountName(tx)}</span>
                     </TableCell>
                     <TableCell>
@@ -348,11 +361,11 @@ export function TransactionsTable({ title, params, focusCategory }: Transactions
                       />
                     </TableCell>
                     <TableCell
-                      className={`num whitespace-nowrap text-right font-medium ${tx.amount >= 0 ? 'text-positive' : 'text-foreground'}`}
+                      className={cn(frozenRight, 'num whitespace-nowrap text-right font-medium', tx.amount >= 0 ? 'text-positive' : 'text-foreground')}
                     >
                       {tx.amount >= 0 ? '+' : ''}{formatCurrency(tx.amount, tx.currency)}
                     </TableCell>
-                    <TableCell className="pl-1 pr-2 opacity-60 transition-opacity group-hover:opacity-100">
+                    <TableCell className={cn(phoneHidden, 'pl-1 pr-2 opacity-60 transition-opacity group-hover:opacity-100')}>
                       <TransactionSearch description={tx.description} />
                     </TableCell>
                   </TableRow>
