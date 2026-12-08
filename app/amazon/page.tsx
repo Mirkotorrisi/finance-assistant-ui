@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, frozenRight, phoneHidden, tableBleed } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +11,7 @@ import { categoryColor } from '@/lib/chart-colors'
 import { formatCurrency, formatDateShort } from '@/lib/format'
 import type { AmazonJobStatus, AmazonUploadResult } from '@/lib/types/amazon'
 import { PageBody, PageHeader } from '@/components/layout/PageHeader'
+import { AmazonOrdersView } from '@/components/amazon/AmazonOrdersView'
 import { useTranslation } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -115,6 +116,14 @@ export default function AmazonImportPage() {
       <PageHeader title={t('amazonImport.title')} subtitle={t('amazonImport.subtitle')} className="max-w-3xl" />
 
       <PageBody className="max-w-3xl space-y-6">
+        <Suspense fallback={null}>
+          <AmazonOrdersView />
+        </Suspense>
+
+        <div className="border-t border-border/60 pt-6">
+          <h2 className="text-lg font-semibold tracking-tight">{t('amazonImport.csvTitle')}</h2>
+        </div>
+
         <Card>
           <CardContent className="pt-6 space-y-4">
             <p className="text-sm text-muted-foreground">{t('amazonImport.description')}</p>

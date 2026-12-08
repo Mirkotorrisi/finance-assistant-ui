@@ -15,6 +15,7 @@ import { IpsReview } from '@/components/finance/IpsReview'
 import { AdvisorReport } from '@/components/finance/AdvisorReport'
 import { ConfirmAction } from '@/components/finance/ConfirmAction'
 import { DocumentsList } from '@/components/finance/DocumentsList'
+import { AmazonOrdersList } from '@/components/finance/AmazonOrdersList'
 
 /** Register all whitelisted finance UI components. */
 export function registerComponents() {
@@ -106,6 +107,12 @@ export function registerComponents() {
     key: 'DocumentsList',
     component: DocumentsList as React.ComponentType<unknown>,
     description: 'Documents the user uploaded for context (tax forms, payslips, policies...), filtered by kind, year, tag, text or ids',
+  })
+
+  componentRegistry.register({
+    key: 'AmazonOrdersList',
+    component: AmazonOrdersList as React.ComponentType<unknown>,
+    description: 'Amazon orders read from the confirmation emails (products, categories, linked movement), filtered by status, year, text or ids',
   })
 
   componentRegistry.register({

@@ -16,6 +16,7 @@ export type ComponentKey =
   | 'IpsReview'
   | 'AdvisorReport'
   | 'DocumentsList'
+  | 'AmazonOrdersList'
   | 'ConfirmAction'
 
 export interface ComponentRegistryEntry<TProps = unknown> {
