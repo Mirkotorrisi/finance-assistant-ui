@@ -15,8 +15,9 @@ import {
   ShoppingBag,
   UserRound,
   type LucideIcon,
+  FolderOpen,
 } from 'lucide-react'
-import { StatementUpload } from '@/components/finance/StatementUpload'
+import { UploadDialog } from '@/components/finance/UploadDialog'
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { BrandMark } from '@/components/layout/BrandMark'
@@ -228,6 +229,7 @@ function SidebarFrame({ children }: { children: ReactNode }) {
         { href: '/banking', label: t('nav.banking'), icon: Building2 },
         { href: '/blueprint', label: t('nav.blueprint'), icon: ListTree },
         { href: '/amazon', label: t('nav.amazon'), icon: ShoppingBag },
+        { href: '/documents', label: t('nav.documents'), icon: FolderOpen },
       ],
     },
     {
@@ -263,7 +265,7 @@ function SidebarFrame({ children }: { children: ReactNode }) {
                 {otherLocale.toUpperCase()}
               </button>
               <ThemeToggle />
-              <StatementUpload />
+              <UploadDialog />
               <UserMenu />
             </div>
           </div>

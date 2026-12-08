@@ -14,6 +14,7 @@ import { ProfileReview } from '@/components/finance/ProfileReview'
 import { IpsReview } from '@/components/finance/IpsReview'
 import { AdvisorReport } from '@/components/finance/AdvisorReport'
 import { ConfirmAction } from '@/components/finance/ConfirmAction'
+import { DocumentsList } from '@/components/finance/DocumentsList'
 
 /** Register all whitelisted finance UI components. */
 export function registerComponents() {
@@ -99,6 +100,12 @@ export function registerComponents() {
     key: 'AdvisorReport',
     component: AdvisorReport as React.ComponentType<unknown>,
     description: "The advisor's periodic review: net worth, saving rate, emergency fund, debts, failing checks, allocation and open decisions",
+  })
+
+  componentRegistry.register({
+    key: 'DocumentsList',
+    component: DocumentsList as React.ComponentType<unknown>,
+    description: 'Documents the user uploaded for context (tax forms, payslips, policies...), filtered by kind, year, tag, text or ids',
   })
 
   componentRegistry.register({

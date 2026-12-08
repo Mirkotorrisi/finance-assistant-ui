@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AlertCircle, History, Loader2, X } from 'lucide-react'
 import { ChatContainer } from '@/components/chat/ChatContainer'
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import Loading from './loading'
 
 /** The chat with its history beside it. The open conversation is in the URL (`?session=`), so a reload keeps it. */
-function ChatWorkbench({ sessionId }: { sessionId?: string }) {
+function ChatWorkbench({ sessionId, ask }: { sessionId?: string; ask?: string }) {
   const { t } = useTranslation()
   const { messages, isLoading, historyLoading, error, send, sessionId: current, newSession, openSession } = useChat({ sessionId })
   const [drawer, setDrawer] = useState(false)
@@ -25,6 +25,17 @@ function ChatWorkbench({ sessionId }: { sessionId?: string }) {
     url.searchParams.set('session', current)
     window.history.replaceState(window.history.state, '', url)
   }, [current])
+
+  // another page sent the user here with a question (`?ask=`, e.g. "ask the assistant" on a document): send it once
+  const askedRef = useRef(false)
+  useEffect(() => {
+    if (!ask || askedRef.current || historyLoading) return
+    askedRef.current = true
+    const url = new URL(window.location.href)
+    url.searchParams.delete('ask')
+    window.history.replaceState(window.history.state, '', url)
+    void send(ask)
+  }, [ask, historyLoading, send])
 
   const open = (id: string) => {
     setDrawer(false)
@@ -102,7 +113,8 @@ function ChatFromUrl() {
   // read once, on mount: the hook keeps the URL in step afterwards
   const params = useSearchParams()
   const [initial] = useState(() => sessionIdFromSearch(params.toString() ? `?${params.toString()}` : ''))
-  return <ChatWorkbench sessionId={initial} />
+  const [ask] = useState(() => params.get('ask') ?? undefined)
+  return <ChatWorkbench sessionId={initial} ask={ask} />
 }
 
 export default function ChatPage() {

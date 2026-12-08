@@ -4,6 +4,9 @@ import { useState, FormEvent, KeyboardEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Send, Loader2 } from "lucide-react"
 import { useTranslation } from "@/lib/i18n"
+import { AttachButton } from "@/components/finance/UploadDialog"
+import { uploadChatMessage } from "@/lib/documents"
+import type { UploadJob } from "@/lib/types/documents"
 
 interface ChatInputProps {
   onSubmit: (message: string) => void
@@ -12,7 +15,7 @@ interface ChatInputProps {
 }
 
 export function ChatInput({ onSubmit, isLoading = false, disabled = false }: ChatInputProps) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const [input, setInput] = useState("")
 
   const handleSubmit = (e: FormEvent) => {
@@ -30,8 +33,15 @@ export function ChatInput({ onSubmit, isLoading = false, disabled = false }: Cha
     }
   }
 
+  // a file dropped in the chat: once the app has read it, the assistant is told what arrived and picks it up
+  const handleUploaded = (job: UploadJob) => {
+    const message = uploadChatMessage(job, locale)
+    if (message) onSubmit(message)
+  }
+
   return (
     <form onSubmit={handleSubmit} className="flex items-start gap-2 p-3 pb-[calc(0.75rem+var(--safe-bottom))] sm:gap-3 sm:p-4 sm:pb-[calc(1rem+var(--safe-bottom))]">
+      <AttachButton onComplete={handleUploaded} disabled={isLoading || disabled} />
       <div className="flex-1 relative">
         <textarea
           value={input}
