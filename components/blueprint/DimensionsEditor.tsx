@@ -4,7 +4,7 @@ import { Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CommitInput } from './CommitInput'
 import { useTranslation } from '@/lib/i18n'
-import { renameDimension, renameDimensionValue, slugify } from '@/lib/blueprint-edit'
+import { deleteDimension, deleteDimensionValue, renameDimension, renameDimensionValue, slugify } from '@/lib/blueprint-edit'
 import type { Blueprint } from '@/lib/types/blueprint'
 
 interface Props {
@@ -48,7 +48,7 @@ export function DimensionsEditor({ draft, saved, onChange }: Props) {
               label={t('blueprintEditor.dimensionName')}
               className="h-8 max-w-xs"
             />
-            <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive" title={t('blueprintEditor.remove')} onClick={() => onChange({ ...draft, dimensions: dims.filter((x) => x.key !== d.key) })}>
+            <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive" title={t('blueprintEditor.remove')} onClick={() => onChange(deleteDimension(draft, d.key))}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -63,7 +63,7 @@ export function DimensionsEditor({ draft, saved, onChange }: Props) {
                   className="h-8 w-36"
                 />
                 {d.values.length > 1 && ( // a dimension needs at least one value
-                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6" title={t('blueprintEditor.remove')} onClick={() => patch(d.key, (x) => ({ ...x, values: x.values.filter((y) => y.key !== v.key) }))}>
+                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6" title={t('blueprintEditor.remove')} onClick={() => onChange(deleteDimensionValue(draft, d.key, v.key))}>
                     <X className="h-3 w-3" />
                   </Button>
                 )}

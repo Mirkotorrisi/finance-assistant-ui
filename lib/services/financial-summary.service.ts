@@ -8,6 +8,7 @@ import type {
   SpendingDistribution,
   AccountBreakdown,
   SpendingDistributionParams,
+  BudgetReport,
 } from '@/lib/types/financial-summary'
 
 export const financialSummaryService = {
@@ -28,5 +29,10 @@ export const financialSummaryService = {
   /** GET /api/financial-summary/account-breakdown */
   getAccountBreakdown(): Promise<AccountBreakdown> {
     return get<AccountBreakdown>('/api/financial-summary/account-breakdown')
+  },
+
+  /** GET /api/reports/budgets?month=YYYY-MM — the blueprint's budgets against the month's (or year's) flows. */
+  getBudgets(month?: string): Promise<BudgetReport> {
+    return get<BudgetReport>('/api/reports/budgets', month ? { month } : undefined)
   },
 }

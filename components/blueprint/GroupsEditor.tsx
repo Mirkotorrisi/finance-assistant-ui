@@ -4,7 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CommitInput } from './CommitInput'
 import { useTranslation } from '@/lib/i18n'
-import { flatten, renameGroup, slugify } from '@/lib/blueprint-edit'
+import { deleteGroup, flatten, renameGroup, slugify } from '@/lib/blueprint-edit'
 import type { Blueprint } from '@/lib/types/blueprint'
 
 interface Props {
@@ -30,12 +30,7 @@ export function GroupsEditor({ draft, savedKeys, onChange }: Props) {
     onChange({ ...draft, groups: [...groups, { key, label, members: [] }] })
   }
 
-  const remove = (key: string) =>
-    onChange({
-      ...draft,
-      groups: groups.filter((g) => g.key !== key),
-      reports: (draft.reports ?? []).filter((r) => r.group !== key), // a view of a removed group has nothing to show
-    })
+  const remove = (key: string) => onChange(deleteGroup(draft, key)) // its reports and budgets go with it
 
   return (
     <div className="space-y-4">

@@ -16,6 +16,8 @@ import { AdvisorReport } from '@/components/finance/AdvisorReport'
 import { ConfirmAction } from '@/components/finance/ConfirmAction'
 import { DocumentsList } from '@/components/finance/DocumentsList'
 import { AmazonOrdersList } from '@/components/finance/AmazonOrdersList'
+import { BudgetStatus } from '@/components/finance/BudgetStatus'
+import { Chart } from '@/components/finance/Chart'
 
 /** Register all whitelisted finance UI components. */
 export function registerComponents() {
@@ -113,6 +115,18 @@ export function registerComponents() {
     key: 'AmazonOrdersList',
     component: AmazonOrdersList as React.ComponentType<unknown>,
     description: 'Amazon orders read from the confirmation emails (products, categories, linked movement), filtered by status, year, text or ids',
+  })
+
+  componentRegistry.register({
+    key: 'BudgetStatus',
+    component: BudgetStatus as React.ComponentType<unknown>,
+    description: "The blueprint's budgets against the month's spending (or the year's for yearly ones): spent, remaining, pace",
+  })
+
+  componentRegistry.register({
+    key: 'Chart',
+    component: Chart as React.ComponentType<unknown>,
+    description: 'A chart of the blueprint (by key) or one the assistant proposes (a ChartSpec); the user can add it to the dashboard',
   })
 
   componentRegistry.register({

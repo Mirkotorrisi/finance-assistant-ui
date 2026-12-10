@@ -6,9 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { useTranslation } from '@/lib/i18n'
-import {
-  addCategory, allKeys, deleteCategory, flatten, indent, moveWithinSiblings, outdent, renameCategory, uniqueKey, MAX_DEPTH,
-} from '@/lib/blueprint-edit'
+import { addCategory, allKeys, deleteCategory, effectiveTag, flatten, indent, MAX_DEPTH, moveWithinSiblings, outdent, renameCategory, tagCategory, uniqueKey } from '@/lib/blueprint-edit'
 import type { Blueprint } from '@/lib/types/blueprint'
 
 interface Props {
@@ -75,6 +73,27 @@ function Row({
         <option value="income">{t('blueprintEditor.kindIncome')}</option>
         <option value="investment">{t('blueprintEditor.kindInvestment')}</option>
       </Select>
+      {(draft.dimensions ?? []).map((d) => {
+        const tag = effectiveTag(draft.categories, node.key, d.key)
+        const own = tag && !tag.inherited ? tag.value : ''
+        return (
+          <Select
+            key={d.key}
+            value={own}
+            onChange={(e) => onChange({ ...draft, categories: tagCategory(draft.categories, node.key, d.key, e.target.value || null) })}
+            aria-label={d.label}
+            title={tag?.inherited ? t('blueprintEditor.tagInherited', { dimension: d.label, value: d.values.find((v) => v.key === tag.value)?.label ?? tag.value }) : d.label}
+            className={`h-8 w-28 text-xs ${tag?.inherited ? 'text-muted-foreground' : ''}`}
+          >
+            <option value="">
+              {tag?.inherited ? `↳ ${d.values.find((v) => v.key === tag.value)?.label ?? tag.value}` : `${d.label} —`}
+            </option>
+            {d.values.map((v) => (
+              <option key={v.key} value={v.key}>{v.label}</option>
+            ))}
+          </Select>
+        )
+      })}
       <Button type="button" variant="ghost" size="icon" className={btn} title={t('blueprintEditor.moveUp')} onClick={() => onChange({ ...draft, categories: moveWithinSiblings(draft.categories, node.key, -1) })}>
         <ArrowUp className={icon} />
       </Button>

@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { InvestmentsSummary } from "@/components/investments/InvestmentsSummary";
+import { BudgetStatus } from "@/components/finance/BudgetStatus";
 import { SummaryCards } from "@/components/finance/SummaryCards";
 import { TransactionsTable, type CategoryFocus } from "@/components/finance/TransactionsTable";
-import { SpendingBubble } from "@/components/finance/SpendingBubble";
-import { SpendingPie } from "@/components/finance/SpendingPie";
-import { MonthlyBarChart } from "@/components/finance/MonthlyBarChart";
+import { ChartsBoard } from "@/components/charts/ChartsBoard";
 import { ChatOverlay } from "@/components/chat/ChatOverlay";
 import { PageBody, PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -55,15 +54,6 @@ export default function DashboardPage() {
     setFocus({ name: null, at: Date.now() });
   }
 
-  function handleBubbleClick(category: string, startDate: string, endDate: string) {
-    const filters: TransactionFilters = { start_date: startDate, end_date: endDate };
-    setDraft(filters);
-    setApplied(filters);
-    setFocus({ name: category, at: Date.now() });
-    setActiveTab("transactions");
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
   const hasActiveFilters = Boolean(applied.start_date || applied.end_date);
   const today = new Date().toLocaleDateString(t('summary.localeCode'), { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -88,6 +78,7 @@ export default function DashboardPage() {
       <PageBody className="space-y-4 sm:space-y-5">
         <SummaryCards />
         <InvestmentsSummary />
+        <BudgetStatus hideWhenEmpty />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="enter" style={{ '--i': 5 } as React.CSSProperties}>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -101,13 +92,7 @@ export default function DashboardPage() {
           </div>
 
           <TabsContent value="overview" className="space-y-4 sm:space-y-5">
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 sm:gap-5">
-              <div className="xl:col-span-2 [&>div]:h-full">
-                <MonthlyBarChart />
-              </div>
-              <SpendingPie />
-            </div>
-            <SpendingBubble onCategoryClick={handleBubbleClick} />
+            <ChartsBoard />
           </TabsContent>
 
           <TabsContent value="transactions" className="space-y-4">

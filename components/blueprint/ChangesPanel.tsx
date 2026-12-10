@@ -31,6 +31,16 @@ export function ChangesPanel({ dirty, preview, serverError }: Props) {
   if (diff.categories.renamed.length) lines.push(t('blueprintEditor.renamed', { n: diff.categories.renamed.length }))
   if (diff.categories.moved.length) lines.push(t('blueprintEditor.movedCats', { n: diff.categories.moved.length }))
   if (diff.groups.added.length + diff.groups.removed.length + diff.groups.changed.length) lines.push(t('blueprintEditor.groupsChanged'))
+  if (diff.dimensions && diff.dimensions.added.length + diff.dimensions.removed.length) lines.push(t('blueprintEditor.dimensionsChanged'))
+  if (diff.categories.dimensions_changed?.length) lines.push(t('blueprintEditor.tagsChanged', { n: diff.categories.dimensions_changed.length }))
+  const budgets = diff.budgets
+  if (budgets && budgets.added.length + budgets.removed.length + budgets.changed.length) {
+    lines.push(t('blueprintEditor.budgetsChanged', { added: budgets.added.length, changed: budgets.changed.length, removed: budgets.removed.length }))
+  }
+  const charts = diff.charts
+  if (charts && charts.added.length + charts.removed.length + charts.changed.length) {
+    lines.push(t('blueprintEditor.chartsChanged', { added: charts.added.length, changed: charts.changed.length, removed: charts.removed.length }))
+  }
   if (!lines.length) lines.push(t('blueprintEditor.otherChanged'))
 
   return (

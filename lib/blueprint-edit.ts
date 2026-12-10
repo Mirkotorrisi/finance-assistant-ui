@@ -11,7 +11,21 @@ export interface Cat {
   aliases?: string[]
   kind?: 'expense' | 'income' | 'investment'
   attributes?: Record<string, unknown>
+  dimensions?: Record<string, string>
   children?: Cat[]
+}
+
+export interface Budget {
+  key: string
+  label?: string
+  category?: string | null
+  group?: string | null
+  dimension?: string | null
+  value?: string | null
+  amount: number
+  period?: 'monthly' | 'yearly'
+  flow?: 'expense' | 'income'
+  note?: string
 }
 
 export interface Group {
@@ -28,6 +42,7 @@ export interface Draft {
   reports?: { key: string; label: string; group?: string | null; categories?: string[] }[]
   rules?: { pattern: string; category: string }[]
   dimensions?: { key: string; label: string; values: { key: string; label: string }[] }[]
+  budgets?: Budget[]
 }
 
 export const MAX_DEPTH = 4
@@ -135,7 +150,93 @@ export function dropReferences<T extends Draft>(draft: T, removed: string[]): T 
     reports: (draft.reports ?? [])
       .map((r) => ({ ...r, categories: (r.categories ?? []).filter((c) => !gone.has(c)) }))
       .filter((r) => (r.group ? groupKeys.has(r.group) : (r.categories ?? []).length > 0)),
+    budgets: (draft.budgets ?? []).filter((b) => !(b.category && gone.has(b.category))),
   }
+}
+
+/** Remove a group, with the reports and budgets that pointed at it. */
+export function deleteGroup<T extends Draft>(draft: T, key: string): T {
+  return {
+    ...draft,
+    groups: (draft.groups ?? []).filter((g) => g.key !== key),
+    reports: (draft.reports ?? []).filter((r) => r.group !== key),
+    budgets: (draft.budgets ?? []).filter((b) => b.group !== key),
+  }
+}
+
+/** Remove a dimension: the categories lose their tag on it and the budgets on its values go. */
+export function deleteDimension<T extends Draft>(draft: T, key: string): T {
+  const untag = (nodes: Cat[] = []): Cat[] =>
+    nodes.map((n) => {
+      const { [key]: _dropped, ...rest } = n.dimensions ?? {}
+      const next: Cat = { ...n, children: untag(n.children) }
+      if (n.dimensions) next.dimensions = rest
+      return next
+    })
+  return {
+    ...draft,
+    categories: untag(draft.categories),
+    dimensions: (draft.dimensions ?? []).filter((d) => d.key !== key),
+    budgets: (draft.budgets ?? []).filter((b) => b.dimension !== key),
+  }
+}
+
+/** Remove one value of a dimension (a dimension keeps at least one): tags and budgets on it go. */
+export function deleteDimensionValue<T extends Draft>(draft: T, dimensionKey: string, valueKey: string): T {
+  const untag = (nodes: Cat[] = []): Cat[] =>
+    nodes.map((n) => {
+      const next: Cat = { ...n, children: untag(n.children) }
+      if (n.dimensions?.[dimensionKey] === valueKey) {
+        const { [dimensionKey]: _dropped, ...rest } = n.dimensions
+        next.dimensions = rest
+      }
+      return next
+    })
+  return {
+    ...draft,
+    categories: untag(draft.categories),
+    dimensions: (draft.dimensions ?? []).map((d) =>
+      d.key === dimensionKey && d.values.length > 1 ? { ...d, values: d.values.filter((v) => v.key !== valueKey) } : d,
+    ),
+    budgets: (draft.budgets ?? []).filter((b) => !(b.dimension === dimensionKey && b.value === valueKey)),
+  }
+}
+
+/** Set (or clear, with null) a category's value on a dimension. */
+export function tagCategory(nodes: Cat[] = [], key: string, dimensionKey: string, valueKey: string | null): Cat[] {
+  return updateNode(nodes, key, (n) => {
+    const { [dimensionKey]: _old, ...rest } = n.dimensions ?? {}
+    const dimensions = valueKey ? { ...rest, [dimensionKey]: valueKey } : rest
+    return { ...n, dimensions }
+  })
+}
+
+/** The value a category has on a dimension, its own or the nearest ancestor's (``inherited: true``). */
+export function effectiveTag(nodes: Cat[] = [], key: string, dimensionKey: string): { value: string; inherited: boolean } | null {
+  const path = (items: Cat[], trail: Cat[]): Cat[] | null => {
+    for (const n of items) {
+      if (n.key === key) return [...trail, n]
+      const found = path(n.children ?? [], [...trail, n])
+      if (found) return found
+    }
+    return null
+  }
+  const chain = path(nodes, [])
+  if (!chain) return null
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const value = chain[i].dimensions?.[dimensionKey]
+    if (value) return { value, inherited: i < chain.length - 1 }
+  }
+  return null
+}
+
+/** A key for a new budget from what it targets, unique among the draft's budgets. */
+export function budgetKey(budget: Omit<Budget, 'key'>, taken: string[]): string {
+  const target = budget.category ?? budget.group ?? (budget.dimension ? `${budget.dimension}_${budget.value ?? ''}` : 'total')
+  const base = slugify(`${budget.flow === 'income' ? 'income_' : ''}${target}_${budget.period ?? 'monthly'}`)
+  let key = base
+  for (let i = 2; taken.includes(key); i++) key = `${base}_${i}`
+  return key
 }
 
 /** Remove a category and its subtree from the draft, with every reference to them. */
@@ -215,6 +316,7 @@ export function rekey<T extends Draft>(draft: T, from: string, to: string): T {
     groups: (draft.groups ?? []).map((g) => ({ ...g, members: g.members.map(swap) })),
     rules: (draft.rules ?? []).map((r) => ({ ...r, category: swap(r.category) })),
     reports: (draft.reports ?? []).map((r) => ({ ...r, categories: (r.categories ?? []).map(swap) })),
+    budgets: (draft.budgets ?? []).map((b) => (b.category ? { ...b, category: swap(b.category) } : b)),
   }
 }
 
@@ -243,6 +345,7 @@ export function renameGroup<T extends Draft>(draft: T, key: string, label: strin
     ...draft,
     groups: groups.map((g) => (g.key === key ? { ...g, label, key: next } : g)),
     reports: (draft.reports ?? []).map((r) => (r.group === key ? { ...r, group: next } : r)),
+    budgets: (draft.budgets ?? []).map((b) => (b.group === key ? { ...b, group: next } : b)),
   }
 }
 
@@ -250,19 +353,44 @@ export function renameGroup<T extends Draft>(draft: T, key: string, label: strin
 export function renameDimension<T extends Draft>(draft: T, key: string, label: string, isNew: boolean): T {
   const dims = draft.dimensions ?? []
   const next = isNew ? freshKey(label, dims.filter((d) => d.key !== key).map((d) => d.key)) : key
-  return { ...draft, dimensions: dims.map((d) => (d.key === key ? { ...d, label, key: next } : d)) }
+  const retag = (nodes: Cat[] = []): Cat[] =>
+    nodes.map((n) => {
+      const out: Cat = { ...n, children: retag(n.children) }
+      if (n.dimensions && key in n.dimensions && next !== key) {
+        const { [key]: value, ...rest } = n.dimensions
+        out.dimensions = { ...rest, [next]: value }
+      }
+      return out
+    })
+  return {
+    ...draft,
+    categories: next === key ? draft.categories : retag(draft.categories),
+    dimensions: dims.map((d) => (d.key === key ? { ...d, label, key: next } : d)),
+    budgets: (draft.budgets ?? []).map((b) => (b.dimension === key ? { ...b, dimension: next } : b)),
+  }
 }
 
 /** Rename a value of a dimension; a never-saved value gets a key matching its name. */
 export function renameDimensionValue<T extends Draft>(
   draft: T, dimensionKey: string, valueKey: string, label: string, isNew: boolean,
 ): T {
+  const dim = (draft.dimensions ?? []).find((d) => d.key === dimensionKey)
+  const next = isNew && dim ? freshKey(label, dim.values.filter((v) => v.key !== valueKey).map((v) => v.key)) : valueKey
+  const retag = (nodes: Cat[] = []): Cat[] =>
+    nodes.map((n) => {
+      const out: Cat = { ...n, children: retag(n.children) }
+      if (n.dimensions?.[dimensionKey] === valueKey) out.dimensions = { ...n.dimensions, [dimensionKey]: next }
+      return out
+    })
   return {
     ...draft,
-    dimensions: (draft.dimensions ?? []).map((d) => {
-      if (d.key !== dimensionKey) return d
-      const next = isNew ? freshKey(label, d.values.filter((v) => v.key !== valueKey).map((v) => v.key)) : valueKey
-      return { ...d, values: d.values.map((v) => (v.key === valueKey ? { key: next, label } : v)) }
-    }),
+    categories: next === valueKey ? draft.categories : retag(draft.categories),
+    dimensions: (draft.dimensions ?? []).map((d) =>
+      d.key !== dimensionKey ? d : { ...d, values: d.values.map((v) => (v.key === valueKey ? { key: next, label } : v)) },
+    ),
+    budgets:
+      next === valueKey
+        ? draft.budgets
+        : (draft.budgets ?? []).map((b) => (b.dimension === dimensionKey && b.value === valueKey ? { ...b, value: next } : b)),
   }
 }

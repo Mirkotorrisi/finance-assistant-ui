@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  addCategory, allKeys, deleteCategory, indent, isDirty, moveWithinSiblings, outdent, renameCategory, renameDimension,
-  renameDimensionValue, renameGroup, renameLabel, slugify, uniqueKey,
+  addCategory, allKeys, budgetKey, deleteCategory, deleteDimension, deleteDimensionValue, deleteGroup, effectiveTag, indent,
+  isDirty, moveWithinSiblings, outdent, renameCategory, renameDimension, renameDimensionValue, renameGroup, renameLabel,
+  slugify, tagCategory, uniqueKey,
   type Cat, type Draft,
 } from './blueprint-edit.ts'
 
@@ -140,4 +141,80 @@ test('groups, dimensions and values: new ones follow their name, saved ones keep
   const v = renameDimensionValue(draft, 'new_dimension', 'new_value', 'Figli', true)
   assert.deepEqual(v.dimensions![0].values.map((x) => x.key), ['figli', 'kids'])
   assert.equal(renameDimensionValue(draft, 'new_dimension', 'kids', 'Children', false).dimensions![0].values[1].key, 'kids')
+})
+
+
+const budgeted = (): Draft => ({
+  name: 'x',
+  categories: [
+    { key: 'home', label: 'Home', dimensions: { necessity: 'essential' }, children: [{ key: 'rent', label: 'Rent' }, { key: 'books', label: 'Books', dimensions: { necessity: 'discretionary' } }] },
+    { key: 'fun', label: 'Fun', dimensions: { necessity: 'discretionary' } },
+  ],
+  groups: [{ key: 'minchiate', label: 'Minchiate', members: ['fun'] }],
+  dimensions: [{ key: 'necessity', label: 'Necessity', values: [{ key: 'essential', label: 'Essential' }, { key: 'discretionary', label: 'Discretionary' }] }],
+  budgets: [
+    { key: 'rent_monthly', category: 'rent', amount: 500 },
+    { key: 'fun_monthly', group: 'minchiate', amount: 200 },
+    { key: 'wants_yearly', dimension: 'necessity', value: 'discretionary', amount: 1000, period: 'yearly' },
+    { key: 'total_monthly', amount: 2000 },
+  ],
+})
+
+test('tags: set, clear, inherit from the nearest ancestor', () => {
+  const d = budgeted()
+  assert.deepEqual(effectiveTag(d.categories, 'rent', 'necessity'), { value: 'essential', inherited: true })
+  assert.deepEqual(effectiveTag(d.categories, 'books', 'necessity'), { value: 'discretionary', inherited: false })
+  assert.equal(effectiveTag(d.categories, 'nope', 'necessity'), null)
+  const tagged = tagCategory(d.categories, 'rent', 'necessity', 'discretionary')
+  assert.deepEqual(effectiveTag(tagged, 'rent', 'necessity'), { value: 'discretionary', inherited: false })
+  const cleared = tagCategory(tagged, 'rent', 'necessity', null)
+  assert.deepEqual(cleared[0].children![0].dimensions, {})
+  assert.deepEqual(effectiveTag(cleared, 'rent', 'necessity'), { value: 'essential', inherited: true })
+})
+
+test('deleting a category, a group, a dimension or a value drops the budgets and tags on them', () => {
+  const d = budgeted()
+  assert.deepEqual(deleteCategory(d, 'home').budgets!.map((b) => b.key), ['fun_monthly', 'wants_yearly', 'total_monthly'])
+  const noGroup = deleteGroup(d, 'minchiate')
+  assert.deepEqual(noGroup.groups, [])
+  assert.deepEqual(noGroup.budgets!.map((b) => b.key), ['rent_monthly', 'wants_yearly', 'total_monthly'])
+  const noDim = deleteDimension(d, 'necessity')
+  assert.deepEqual(noDim.dimensions, [])
+  assert.deepEqual(noDim.categories![0].dimensions, {})
+  assert.deepEqual(noDim.categories![0].children![1].dimensions, {})
+  assert.deepEqual(noDim.budgets!.map((b) => b.key), ['rent_monthly', 'fun_monthly', 'total_monthly'])
+  const noValue = deleteDimensionValue(d, 'necessity', 'discretionary')
+  assert.deepEqual(noValue.dimensions![0].values.map((v) => v.key), ['essential'])
+  assert.deepEqual(noValue.categories![1].dimensions, {})
+  assert.deepEqual(noValue.categories![0].dimensions, { necessity: 'essential' })
+  assert.deepEqual(noValue.budgets!.map((b) => b.key), ['rent_monthly', 'fun_monthly', 'total_monthly'])
+  // the last value of a dimension stays
+  assert.equal(deleteDimensionValue(noValue, 'necessity', 'essential').dimensions![0].values.length, 1)
+})
+
+test('re-keying a new category, group, dimension or value follows into tags and budgets', () => {
+  const d = budgeted()
+  const cat = renameCategory(d, 'rent', 'Mortgage', true)
+  assert.equal(cat.budgets![0].category, 'mortgage')
+  const group = renameGroup(d, 'minchiate', 'Wants', true)
+  assert.equal(group.budgets![1].group, 'wants')
+  const dim = renameDimension(d, 'necessity', 'Need', true)
+  assert.deepEqual(dim.categories![0].dimensions, { need: 'essential' })
+  assert.deepEqual(dim.categories![0].children![1].dimensions, { need: 'discretionary' })
+  assert.equal(dim.budgets![2].dimension, 'need')
+  const value = renameDimensionValue(d, 'necessity', 'discretionary', 'Wants', true)
+  assert.deepEqual(value.categories![1].dimensions, { necessity: 'wants' })
+  assert.equal(value.budgets![2].value, 'wants')
+  // a saved one keeps its key: nothing moves
+  const saved = renameDimensionValue(d, 'necessity', 'discretionary', 'Wants', false)
+  assert.deepEqual(saved.categories![1].dimensions, { necessity: 'discretionary' })
+  assert.equal(saved.dimensions![0].values[1].label, 'Wants')
+})
+
+test('budgetKey derives from the target and never collides', () => {
+  assert.equal(budgetKey({ category: 'rent', amount: 1 }, []), 'rent_monthly')
+  assert.equal(budgetKey({ category: 'rent', amount: 1 }, ['rent_monthly']), 'rent_monthly_2')
+  assert.equal(budgetKey({ group: 'minchiate', amount: 1, period: 'yearly' }, []), 'minchiate_yearly')
+  assert.equal(budgetKey({ dimension: 'necessity', value: 'discretionary', amount: 1 }, []), 'necessity_discretionary_monthly')
+  assert.equal(budgetKey({ amount: 1, flow: 'income' }, []), 'income_total_monthly')
 })

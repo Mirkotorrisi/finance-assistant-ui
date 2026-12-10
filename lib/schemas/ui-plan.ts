@@ -18,6 +18,8 @@ export const whitelistedComponentTypes = [
   'AdvisorReport',
   'DocumentsList',
   'AmazonOrdersList',
+  'BudgetStatus',
+  'Chart',
   'ConfirmAction',
 ] as const
 
@@ -34,6 +36,7 @@ export const serviceNameSchema = z.enum([
   'agent',
   'documents',
   'amazonOrders',
+  'charts',
 ])
 
 export const componentActionSchema = z.object({

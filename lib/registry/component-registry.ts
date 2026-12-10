@@ -17,6 +17,8 @@ export type ComponentKey =
   | 'AdvisorReport'
   | 'DocumentsList'
   | 'AmazonOrdersList'
+  | 'BudgetStatus'
+  | 'Chart'
   | 'ConfirmAction'
 
 export interface ComponentRegistryEntry<TProps = unknown> {

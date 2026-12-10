@@ -10,8 +10,10 @@ import { useTranslation } from '@/lib/i18n'
 import { allKeys, isDirty } from '@/lib/blueprint-edit'
 import { workspacesService } from '@/lib/services/workspaces.service'
 import type { Blueprint, BlueprintPreview, CategoryUsage } from '@/lib/types/blueprint'
+import { BudgetsEditor } from './BudgetsEditor'
 import { CategoriesEditor } from './CategoriesEditor'
 import { ChangesPanel } from './ChangesPanel'
+import { ChartsEditor } from './ChartsEditor'
 import { DimensionsEditor } from './DimensionsEditor'
 import { GroupsEditor } from './GroupsEditor'
 import { ReassignPanel } from './ReassignPanel'
@@ -214,6 +216,14 @@ export function BlueprintEditor() {
 
       <Section title={t('blueprintEditor.dimensions')} help={t('blueprintEditor.dimensionsHelp')}>
         <DimensionsEditor draft={draft} saved={saved ?? draft} onChange={setDraft} />
+      </Section>
+
+      <Section title={t('blueprintEditor.budgets')} help={t('blueprintEditor.budgetsHelp')}>
+        <BudgetsEditor draft={draft} onChange={setDraft} />
+      </Section>
+
+      <Section title={t('blueprintEditor.charts')} help={t('blueprintEditor.chartsHelp')}>
+        <ChartsEditor draft={draft} onChange={setDraft} />
       </Section>
 
       <Section title={t('blueprintEditor.rules')} help={t('blueprintEditor.rulesHelp')}>
