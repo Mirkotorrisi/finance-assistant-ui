@@ -54,6 +54,15 @@ export default function DashboardPage() {
     setFocus({ name: null, at: Date.now() });
   }
 
+  function handleCategoryClick(category: string, startDate: string, endDate: string) {
+    const filters: TransactionFilters = { start_date: startDate, end_date: endDate };
+    setDraft(filters);
+    setApplied(filters);
+    setFocus({ name: category, at: Date.now() });
+    setActiveTab("transactions");
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const hasActiveFilters = Boolean(applied.start_date || applied.end_date);
   const today = new Date().toLocaleDateString(t('summary.localeCode'), { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -92,7 +101,7 @@ export default function DashboardPage() {
           </div>
 
           <TabsContent value="overview" className="space-y-4 sm:space-y-5">
-            <ChartsBoard />
+            <ChartsBoard onCategoryClick={handleCategoryClick} />
           </TabsContent>
 
           <TabsContent value="transactions" className="space-y-4">

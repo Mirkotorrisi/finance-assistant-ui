@@ -2,25 +2,26 @@
 
 /**
  * One chart of the dashboard (or of the chat): fetches its result, draws it with ChartView and offers the user's
- * three actions on a saved chart: edit, delete, ask the assistant to fix it. Nothing here decides the data.
+ * actions on it: a period override (presets and two dates, never saved), edit, delete, move, ask the assistant.
+ * Nothing here decides the data.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, ChevronUp, MessageSquare, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, MessageSquare, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { ChartView } from './ChartView'
 import { chartsService } from '@/lib/services/charts.service'
 import { formatCurrency, formatDateShort } from '@/lib/format'
 import { useTranslation } from '@/lib/i18n'
-import type { ChartSpec } from '@/lib/types/blueprint'
-import type { ChartResult } from '@/lib/types/charts'
+import type { ChartRange, ChartSpec } from '@/lib/types/blueprint'
+import type { ChartNode, ChartResult } from '@/lib/types/charts'
 
 export interface ChartCardProps {
-  /** A saved chart's key (runs it from the blueprint) or an ad-hoc spec. */
-  chartKey?: string
-  spec?: ChartSpec
+  spec: ChartSpec
   title?: string
   /** Saved charts get edit/delete/move; an unsaved one gets "add to dashboard". */
   onEdit?: () => void
@@ -28,25 +29,39 @@ export interface ChartCardProps {
   onMove?: (direction: -1 | 1) => void
   onSave?: () => void
   saveLabel?: string
+  /** A first-level node was clicked, with the period the chart was showing. */
+  onNodeClick?: (node: ChartNode, start: string, end: string) => void
+  /** Hide the period presets and dates (chat cards keep them too by default). */
+  hidePeriod?: boolean
   className?: string
   style?: React.CSSProperties
 }
 
-export function ChartCard({ chartKey, spec, title, onEdit, onDelete, onMove, onSave, saveLabel, className, style }: ChartCardProps) {
+const PRESETS: { label: string; range: ChartRange }[] = [
+  { label: '1M', range: 'this_month' },
+  { label: '3M', range: 'last_3_months' },
+  { label: '6M', range: 'last_6_months' },
+  { label: '1Y', range: 'last_12_months' },
+]
+
+type Period = { range: ChartRange; start?: string | null; end?: string | null }
+
+export function ChartCard({ spec, title, onEdit, onDelete, onMove, onSave, saveLabel, onNodeClick, hidePeriod, className, style }: ChartCardProps) {
   const { t } = useTranslation()
   const router = useRouter()
   const [result, setResult] = useState<ChartResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const specJson = JSON.stringify(spec ?? null)
+  // the user's period on this card: a view, never written back to the blueprint
+  const [period, setPeriod] = useState<Period | null>(null)
+  const effective = useMemo<ChartSpec>(() => (period ? { ...spec, range: period.range, start: period.start ?? null, end: period.end ?? null } : spec), [spec, period])
+  const specJson = JSON.stringify(effective)
 
   useEffect(() => {
     let cancelled = false
     const load = () => {
-      const parsed = JSON.parse(specJson) as ChartSpec | null
-      const request = parsed ? chartsService.run(parsed) : chartKey ? chartsService.runSaved(chartKey) : null
-      if (!request) return
-      request
+      chartsService
+        .run(JSON.parse(specJson) as ChartSpec)
         .then((r) => {
           if (cancelled) return
           setResult(r)
@@ -62,17 +77,16 @@ export function ChartCard({ chartKey, spec, title, onEdit, onDelete, onMove, onS
       cancelled = true
       events.forEach((e) => window.removeEventListener(e, load))
     }
-  }, [chartKey, specJson, t])
+  }, [specJson, t])
 
-  const size = spec?.size ?? 'md'
+  const size = spec.size ?? 'md'
   const height = size === 'lg' ? 360 : size === 'sm' ? 220 : 300
-  const label = title ?? result?.label ?? spec?.label ?? ''
-  const key = result?.key ?? spec?.key ?? chartKey ?? ''
+  const label = title ?? spec.label
+  const activeRange = effective.range ?? 'last_12_months'
+  const customDates = activeRange === 'custom'
 
-  const ask = () => {
-    const message = t('chartsBoard.askMessage', { label, key })
-    router.push(`/chat?ask=${encodeURIComponent(message)}`)
-  }
+  const ask = () => router.push(`/chat?ask=${encodeURIComponent(t('chartsBoard.askMessage', { label, key: spec.key }))}`)
+  const setDates = (start: string, end: string) => setPeriod({ range: 'custom', start: start || effective.start || result?.start, end: end || effective.end || result?.end })
 
   return (
     <Card className={className} style={style}>
@@ -88,9 +102,9 @@ export function ChartCard({ chartKey, spec, title, onEdit, onDelete, onMove, onS
                   <span className="num font-medium text-foreground">{formatCurrency(result.total, result.currency)}</span>
                 </>
               )}
-              {result.coverage.reviewed_share < 0.999 && result.total > 0 && (
-                <> · {t('chartsBoard.coverage', { percent: `${Math.round(result.coverage.reviewed_share * 100)}%` })}</>
-              )}
+              {' · '}
+              <span className="num">{t('charts.txCount', { n: result.count })}</span>
+              {result.coverage.reviewed_share < 0.999 && result.total > 0 && <> · {t('chartsBoard.coverage', { percent: `${Math.round(result.coverage.reviewed_share * 100)}%` })}</>}
             </p>
           )}
         </div>
@@ -112,15 +126,42 @@ export function ChartCard({ chartKey, spec, title, onEdit, onDelete, onMove, onS
           )}
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {!hidePeriod && (
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex gap-1">
+              {PRESETS.map((p) => (
+                <Button key={p.range} type="button" size="sm" variant={activeRange === p.range ? 'default' : 'outline'} className="h-8 px-3 text-xs" onClick={() => setPeriod({ range: p.range })}>
+                  {p.label}
+                </Button>
+              ))}
+            </div>
+            <div className="flex items-end gap-2">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">{t('common.from')}</Label>
+                <Input type="date" value={customDates ? effective.start ?? '' : result?.start ?? ''} onChange={(e) => setDates(e.target.value, customDates ? effective.end ?? '' : result?.end ?? '')} className="num h-8 w-36 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">{t('common.to')}</Label>
+                <Input type="date" value={customDates ? effective.end ?? '' : result?.end ?? ''} onChange={(e) => setDates(customDates ? effective.start ?? '' : result?.start ?? '', e.target.value)} className="num h-8 w-36 text-xs" />
+              </div>
+              {period && (
+                <Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-muted-foreground" title={t('chartsBoard.resetPeriod')} onClick={() => setPeriod(null)}>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {t(`chartBuilder.ranges.${spec.range ?? 'last_12_months'}`)}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         {loading ? (
           <div className="shimmer rounded-xl bg-muted" style={{ height }} />
         ) : error ? (
           <p className="text-sm text-destructive">{error}</p>
         ) : result ? (
           <>
-            <ChartView result={result} height={height} />
-            {result.notes.length > 0 && <p className="mt-2 text-[11px] text-muted-foreground">{result.notes.join(' ')}</p>}
+            <ChartView result={result} height={height} onNodeClick={onNodeClick ? (node) => onNodeClick(node, result.start, result.end) : undefined} />
+            {result.notes.length > 0 && <p className="text-[11px] text-muted-foreground">{result.notes.join(' ')}</p>}
           </>
         ) : null}
       </CardContent>

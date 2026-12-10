@@ -16,7 +16,12 @@ import { defaultCharts, moveChart, newChartSpec, removeChart, upsertChart } from
 import { useTranslation } from '@/lib/i18n'
 import type { Blueprint, ChartSpec } from '@/lib/types/blueprint'
 
-export function ChartsBoard() {
+interface Props {
+  /** A category node was clicked on a chart: the dashboard opens the transactions of that category and period. */
+  onCategoryClick?: (category: string, start: string, end: string) => void
+}
+
+export function ChartsBoard({ onCategoryClick }: Props = {}) {
   const { t } = useTranslation()
   const [workspaceId, setWorkspaceId] = useState<number | null>(null)
   const [blueprint, setBlueprint] = useState<Blueprint | null>(null)
@@ -103,6 +108,7 @@ export function ChartsBoard() {
             onEdit={() => setEditing(spec)}
             onDelete={usingDefaults ? undefined : () => void persist(removeChart(blueprint, spec.key))}
             onMove={usingDefaults ? undefined : (d) => void persist(moveChart(blueprint, spec.key, d))}
+            onNodeClick={onCategoryClick ? (node, start, end) => node.category !== undefined && onCategoryClick(node.label, start, end) : undefined}
           />
         ))}
       </div>

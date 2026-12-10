@@ -6,7 +6,7 @@
  * (replacing `params.replaces` when the assistant fixed an existing chart). The user clicks, never the agent.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChartCard } from '@/components/charts/ChartCard'
 import { workspacesService } from '@/lib/services/workspaces.service'
 import { upsertChart } from '@/lib/charts'
@@ -21,10 +21,24 @@ interface ChartProps {
 export function Chart({ title, params }: ChartProps) {
   const { t } = useTranslation()
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
-  const spec = params?.spec
+  const [resolved, setResolved] = useState<ChartSpec | null | undefined>(params?.spec)
   const key = params?.key
 
+  useEffect(() => {
+    if (params?.spec || !key) return
+    let cancelled = false
+    workspacesService
+      .current()
+      .then((w) => workspacesService.getBlueprint(w.id))
+      .then(({ blueprint }) => !cancelled && setResolved((blueprint.charts ?? []).find((c) => c.key === key) ?? null))
+      .catch(() => !cancelled && setResolved(null))
+    return () => {
+      cancelled = true
+    }
+  }, [key, params?.spec])
+
   const save = async () => {
+    const spec = params?.spec
     if (!spec) return
     setState('saving')
     try {
@@ -38,7 +52,9 @@ export function Chart({ title, params }: ChartProps) {
     }
   }
 
-  if (!spec && !key) return <p className="text-sm text-muted-foreground">{t('chartsBoard.nothingToShow')}</p>
+  if (resolved === undefined) return <div className="shimmer h-40 rounded-xl bg-muted" />
+  if (resolved === null) return <p className="text-sm text-muted-foreground">{t('chartsBoard.nothingToShow')}</p>
+  const proposal = Boolean(params?.spec)
   const saveLabel = state === 'saved' ? t('chartsBoard.added') : state === 'saving' ? t('common.saving') : state === 'error' ? t('chartsBoard.saveFailed') : params?.replaces ? t('chartsBoard.replaceInDashboard') : t('chartsBoard.addToDashboard')
-  return <ChartCard chartKey={key} spec={spec} title={title} onSave={spec && state !== 'saved' ? () => void save() : undefined} saveLabel={saveLabel} />
+  return <ChartCard spec={resolved} title={title} onSave={proposal && state !== 'saved' ? () => void save() : undefined} saveLabel={saveLabel} />
 }

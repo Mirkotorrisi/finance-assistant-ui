@@ -23,6 +23,8 @@ interface Props {
   result: ChartResult
   kind?: ChartKind
   height?: number
+  /** A first-level node was clicked (a category bubble, a pie slice, a bar). */
+  onNodeClick?: (node: ChartNode) => void
 }
 
 const OTHER_KEYS = new Set(['_other', '_ungrouped', '_untagged', '_no_account'])
@@ -38,7 +40,7 @@ const tooltipStyle = {
   itemStyle: { color: 'var(--popover-foreground)' },
 }
 
-export function ChartView({ result, kind, height = 300 }: Props) {
+export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
   const { t, locale } = useTranslation()
   const localeCode = locale === 'en' ? 'en-US' : 'it-IT'
   const shape = kind ?? result.kind
@@ -98,7 +100,7 @@ export function ChartView({ result, kind, height = 300 }: Props) {
           <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} width={48} />
           <Tooltip {...tooltipStyle} formatter={(v) => money(Number(v))} />
           {(withBudget || withPrevious) && <Legend wrapperStyle={{ fontSize: 12 }} />}
-          <Bar dataKey="amount" name={t('charts.total')} radius={[3, 3, 0, 0]} maxBarSize={48}>
+          <Bar dataKey="amount" name={t('charts.total')} radius={[3, 3, 0, 0]} maxBarSize={48} onClick={(_, i) => onNodeClick?.(data[i])} style={{ cursor: onNodeClick ? 'pointer' : undefined }}>
             {data.map((n) => <Cell key={n.key} fill={colorOf(n)} />)}
           </Bar>
           {withBudget && <Bar dataKey="budget" name={t('chartsBoard.budget')} fill={SERIES_INK} fillOpacity={0.35} radius={[3, 3, 0, 0]} maxBarSize={48} />}
@@ -144,7 +146,7 @@ export function ChartView({ result, kind, height = 300 }: Props) {
       <div className="flex flex-col items-center gap-3 sm:flex-row">
         <ResponsiveContainer width="100%" height={height} className="sm:!w-1/2">
           <PieChart>
-            <Pie data={data} dataKey="amount" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={1} strokeWidth={0}>
+            <Pie data={data} dataKey="amount" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={1} strokeWidth={0} onClick={(_, i) => onNodeClick?.(data[i])} style={{ cursor: onNodeClick ? 'pointer' : undefined }}>
               {data.map((n) => <Cell key={n.key} fill={colorOf(n)} />)}
             </Pie>
             <Tooltip {...tooltipStyle} formatter={(v) => money(Number(v))} />
@@ -166,7 +168,7 @@ export function ChartView({ result, kind, height = 300 }: Props) {
 
   if (shape === 'sunburst') return <Sunburst result={result} height={height} />
   if (shape === 'treemap') return <TreemapView result={result} height={height} />
-  return <Bubbles result={result} height={height} />
+  return <Bubbles result={result} height={height} onNodeClick={onNodeClick} />
 }
 
 // ---------------------------------------------------------------------------- sunburst
@@ -321,7 +323,14 @@ function TreemapView({ result, height }: { result: ChartResult; height: number }
 
 // ---------------------------------------------------------------------------- nested bubbles
 
-function Bubbles({ result, height }: { result: ChartResult; height: number }) {
+/** Where the tooltip of a hovered bubble sits: above the circle, kept inside the chart width. */
+function tooltipPosition(node: { x: number; y: number; r: number }, width: number) {
+  const margin = 90
+  return { left: Math.min(Math.max(node.x, margin), Math.max(margin, width - margin)), top: Math.max(node.y - node.r - 8, 0) }
+}
+
+function Bubbles({ result, height: minHeight, onNodeClick }: { result: ChartResult; height: number; onNodeClick?: (node: ChartNode) => void }) {
+  const { t } = useTranslation()
   const [width, setWidth] = useState(600)
   const [hovered, setHovered] = useState<string | null>(null)
   const colorOf = colorMap(result.children)
@@ -332,46 +341,114 @@ function Bubbles({ result, height }: { result: ChartResult; height: number }) {
     ro.observe(ref.current)
     return () => ro.disconnect()
   }, [])
+  // tall enough that most bubbles can carry their amount: a squarer canvas packs bigger circles
+  const height = Math.max(minHeight, Math.round(Math.min(720, width * 0.68)))
   const packed = useMemo(() => {
     const toDatum = (n: ChartNode): BubbleDatum => ({ node: n, children: n.children.length ? n.children.map(toDatum) : undefined })
     const root = hierarchy<BubbleDatum>({ children: result.children.map(toDatum) }).sum((d) => (d.children ? 0 : Math.abs(d.node?.amount ?? 0)))
-    return pack<BubbleDatum>().size([width, height]).padding((d) => (d.depth === 0 ? 6 : 3))(root).descendants().slice(1)
+    return pack<BubbleDatum>().size([width, height]).padding((d) => (d.depth === 0 ? 6 : 4))(root).descendants().slice(1)
   }, [result, width, height])
+  const pathOf = (n: HierarchyCircularNode<BubbleDatum>) => n.ancestors().map((a) => a.data.node?.key ?? '').join('/') // the same category can sit under several parents
   const topOf = (n: HierarchyCircularNode<BubbleDatum>): ChartNode => {
     let cursor = n
     while (cursor.depth > 1 && cursor.parent) cursor = cursor.parent
     return cursor.data.node as ChartNode
   }
+  const hoveredNode = hovered ? packed.find((p) => pathOf(p) === hovered) : undefined
+  const clickable = Boolean(onNodeClick)
   return (
-    <div ref={ref} className="relative" onMouseLeave={() => setHovered(null)}>
-      <svg width={width} height={height} className="block">
-        {packed.map((p) => {
-          const node = p.data.node as ChartNode
-          const leaf = !p.children
-          const color = colorOf(topOf(p))
-          const r = p.r
-          const id = p.ancestors().map((a) => a.data.node?.key ?? '').join('/') // the same category can sit under several parents
-          const isHovered = hovered === id
-          const fontSize = Math.max(8, Math.min(13, r / 3.2))
-          const maxChars = Math.max(3, Math.floor((r * 2 - 6) / (fontSize * 0.58)))
-          const name = node.label.length > maxChars ? node.label.slice(0, Math.max(2, maxChars - 1)) + '…' : node.label
-          return (
-            <g key={id} transform={`translate(${p.x},${p.y})`} onMouseEnter={() => setHovered(id)}>
-              <title>{`${node.label}: ${formatCurrency(node.amount, result.currency)} (${Math.round(node.share * 100)}%)`}</title>
-              <circle r={r} fill={color} fillOpacity={leaf ? (isHovered ? 1 : 0.85) : 0.12} stroke={color} strokeOpacity={leaf ? 0 : 0.5} strokeWidth={1} />
-              {leaf && r > 16 && (
-                <text textAnchor="middle" dy={r > 26 ? -2 : 4} fontSize={fontSize} fill="#fff" fontWeight={500} style={{ pointerEvents: 'none' }}>{name}</text>
-              )}
-              {leaf && r > 26 && (
-                <text textAnchor="middle" dy={fontSize} fontSize={fontSize * 0.85} fill="#fff" opacity={0.9} style={{ pointerEvents: 'none' }}>{formatWholeCurrency(node.amount, result.currency)}</text>
-              )}
-              {!leaf && r > 40 && (
-                <text textAnchor="middle" dy={-r + fontSize + 4} fontSize={Math.min(12, fontSize + 1)} fill="var(--foreground)" fontWeight={600} style={{ pointerEvents: 'none' }}>{name}</text>
-              )}
-            </g>
-          )
-        })}
-      </svg>
+    <div className="space-y-3">
+      <div ref={ref} className="relative" onMouseLeave={() => setHovered(null)}>
+        <svg width={width} height={height} className="block">
+          {packed.map((p) => {
+            const node = p.data.node as ChartNode
+            const leaf = !p.children
+            const top = topOf(p)
+            const color = colorOf(top)
+            const r = p.r
+            const id = pathOf(p)
+            const isHovered = hovered === id
+            const dimmed = hovered !== null && !isHovered && !(hoveredNode && hoveredNode.ancestors().some((a) => pathOf(a) === id))
+            const nameFontSize = Math.max(8, Math.min(14, r / 3.2))
+            const amountFontSize = Math.max(8, nameFontSize * 0.85)
+            const showText = leaf && r > 18
+            const showAmount = leaf && r > 24
+            // the amount in cents from r≈44 up; whole euros below, so small bubbles still carry a figure
+            const amountText = r > 44 ? formatCurrency(node.amount, result.currency) : formatWholeCurrency(node.amount, result.currency)
+            const maxChars = Math.max(4, Math.floor((r * 2 - 6) / (nameFontSize * 0.58)))
+            const nameText = node.label.length > maxChars ? node.label.slice(0, Math.max(3, maxChars - 1)) + '…' : node.label
+            return (
+              <g
+                key={id}
+                transform={`translate(${p.x},${p.y})`}
+                style={{ cursor: clickable && leaf ? 'pointer' : 'default' }}
+                role={clickable && leaf ? 'button' : undefined}
+                tabIndex={clickable && leaf ? 0 : undefined}
+                aria-label={`${node.label}: ${formatCurrency(node.amount, result.currency)}`}
+                onMouseEnter={() => setHovered(id)}
+                onFocus={() => setHovered(id)}
+                onBlur={() => setHovered(null)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (leaf) onNodeClick?.(node)
+                }}
+                onKeyDown={(e) => {
+                  if (clickable && leaf && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    onNodeClick?.(node)
+                  }
+                }}
+              >
+                <circle
+                  r={r}
+                  fill={color}
+                  fillOpacity={leaf ? (dimmed ? 0.25 : 0.92) : dimmed ? 0.04 : 0.1}
+                  stroke={isHovered ? 'var(--foreground)' : leaf ? 'var(--card)' : color}
+                  strokeOpacity={leaf || isHovered ? 1 : 0.45}
+                  strokeWidth={isHovered ? 2.5 : leaf ? 2 : 1}
+                  className="transition-[fill-opacity,stroke] duration-200"
+                />
+                {showText && (
+                  <g opacity={dimmed ? 0.35 : 1} className="transition-opacity duration-200" style={{ pointerEvents: 'none', paintOrder: 'stroke', stroke: 'rgba(0,0,0,0.22)', strokeWidth: 2 }}>
+                    <text textAnchor="middle" dy={showAmount ? '-0.2em' : '0.35em'} fontSize={nameFontSize} fontWeight="700" fill="white">{nameText}</text>
+                    {showAmount && <text textAnchor="middle" dy={nameFontSize + 1} fontSize={amountFontSize} fill="white" fillOpacity={0.92}>{amountText}</text>}
+                  </g>
+                )}
+                {!leaf && r > 40 && (
+                  <text textAnchor="middle" dy={-r + nameFontSize + 6} fontSize={Math.min(12, nameFontSize + 1)} fill="var(--foreground)" fontWeight={600} opacity={dimmed ? 0.35 : 0.85} style={{ pointerEvents: 'none' }}>{nameText}</text>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+        {hoveredNode && (
+          <div role="tooltip" className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-pop" style={tooltipPosition(hoveredNode, width)}>
+            <div className="flex items-center gap-1.5 font-medium">
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf(topOf(hoveredNode)) }} />
+              <span className="whitespace-nowrap">{hoveredNode.ancestors().slice(0, -1).reverse().map((a) => a.data.node?.label ?? '').filter((l, i, all) => i === 0 || l !== all[i - 1]).join(' › ')}</span>
+            </div>
+            <div className="num mt-0.5 whitespace-nowrap text-muted-foreground">
+              {formatCurrency((hoveredNode.data.node as ChartNode).amount, result.currency)} · {((hoveredNode.data.node as ChartNode).share * 100).toFixed(1)}% · {t('charts.txCount', { n: (hoveredNode.data.node as ChartNode).count })}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-border/40 pt-2 sm:grid-cols-3">
+        {result.children.map((n) => (
+          <div
+            key={n.key}
+            className={`-mx-1 flex min-w-0 items-center gap-2 rounded-md px-1 transition-colors hover:bg-muted/60 ${hovered === `/${n.key}` ? 'bg-muted/60' : ''}`}
+            onMouseEnter={() => setHovered(`/${n.key}`)}
+            onMouseLeave={() => setHovered(null)}
+            style={{ cursor: clickable ? 'pointer' : 'default' }}
+            onClick={() => onNodeClick?.(n)}
+          >
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf(n) }} />
+            <span className="truncate text-xs text-muted-foreground" title={n.label}>{n.label}</span>
+            <span className="ml-auto shrink-0 text-xs font-medium tabular-nums">{formatCurrency(n.amount, result.currency)}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

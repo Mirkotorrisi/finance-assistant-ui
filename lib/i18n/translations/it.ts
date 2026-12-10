@@ -62,6 +62,7 @@ export const it = {
     ask: "Chiedi all'assistente",
     moveUp: 'Sposta su',
     moveDown: 'Sposta giù',
+    resetPeriod: 'Torna al periodo del grafico',
     add: 'Nuovo grafico',
     newChart: 'Nuovo grafico',
     addToDashboard: 'Aggiungi alla dashboard',

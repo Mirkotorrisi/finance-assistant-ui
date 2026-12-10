@@ -62,6 +62,7 @@ export const en = {
     ask: 'Ask the assistant',
     moveUp: 'Move up',
     moveDown: 'Move down',
+    resetPeriod: 'Back to the chart\'s period',
     add: 'New chart',
     newChart: 'New chart',
     addToDashboard: 'Add to the dashboard',
