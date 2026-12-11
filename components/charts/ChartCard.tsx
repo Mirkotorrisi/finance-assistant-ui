@@ -23,7 +23,8 @@ import type { ChartNode, ChartResult } from '@/lib/types/charts'
 export interface ChartCardProps {
   spec: ChartSpec
   title?: string
-  /** Saved charts get edit/delete/move; an unsaved one gets "add to dashboard". */
+  /** The dashboard's edit mode: only then do move/edit/ask/delete show. An unsaved chat proposal shows "add" always. */
+  editable?: boolean
   onEdit?: () => void
   onDelete?: () => void
   onMove?: (direction: -1 | 1) => void
@@ -46,7 +47,7 @@ const PRESETS: { label: string; range: ChartRange }[] = [
 
 type Period = { range: ChartRange; start?: string | null; end?: string | null }
 
-export function ChartCard({ spec, title, onEdit, onDelete, onMove, onSave, saveLabel, onNodeClick, hidePeriod, className, style }: ChartCardProps) {
+export function ChartCard({ spec, title, editable = false, onEdit, onDelete, onMove, onSave, saveLabel, onNodeClick, hidePeriod, className, style }: ChartCardProps) {
   const { t } = useTranslation()
   const router = useRouter()
   const [result, setResult] = useState<ChartResult | null>(null)
@@ -89,7 +90,7 @@ export function ChartCard({ spec, title, onEdit, onDelete, onMove, onSave, saveL
   const setDates = (start: string, end: string) => setPeriod({ range: 'custom', start: start || effective.start || result?.start, end: end || effective.end || result?.end })
 
   return (
-    <Card className={className} style={style}>
+    <Card className={`${className ?? ''} ${editable ? 'ring-1 ring-primary/30' : ''} transition-shadow`} style={style}>
       <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
         <div className="min-w-0">
           <CardTitle className="truncate">{label}</CardTitle>
@@ -109,15 +110,15 @@ export function ChartCard({ spec, title, onEdit, onDelete, onMove, onSave, saveL
           )}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          {onMove && (
+          {editable && onMove && (
             <>
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title={t('chartsBoard.moveUp')} onClick={() => onMove(-1)}><ChevronUp className="h-3.5 w-3.5" /></Button>
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title={t('chartsBoard.moveDown')} onClick={() => onMove(1)}><ChevronDown className="h-3.5 w-3.5" /></Button>
             </>
           )}
-          {onEdit && <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title={t('chartsBoard.edit')} onClick={onEdit}><Pencil className="h-3.5 w-3.5" /></Button>}
-          <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title={t('chartsBoard.ask')} onClick={ask}><MessageSquare className="h-3.5 w-3.5" /></Button>
-          {onDelete && <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive" title={t('chartsBoard.delete')} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>}
+          {editable && onEdit && <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title={t('chartsBoard.edit')} onClick={onEdit}><Pencil className="h-3.5 w-3.5" /></Button>}
+          {editable && <Button type="button" variant="ghost" size="icon" className="h-7 w-7" title={t('chartsBoard.ask')} onClick={ask}><MessageSquare className="h-3.5 w-3.5" /></Button>}
+          {editable && onDelete && <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive" title={t('chartsBoard.delete')} onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>}
           {onSave && (
             <Button type="button" variant="outline" size="sm" className="ml-1 h-7 gap-1 text-xs" onClick={onSave}>
               <Plus className="h-3.5 w-3.5" />

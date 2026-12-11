@@ -63,6 +63,8 @@ export const it = {
     moveUp: 'Sposta su',
     moveDown: 'Sposta giù',
     resetPeriod: 'Torna al periodo del grafico',
+    editMode: 'Modifica',
+    done: 'Fine',
     add: 'Nuovo grafico',
     newChart: 'Nuovo grafico',
     addToDashboard: 'Aggiungi alla dashboard',

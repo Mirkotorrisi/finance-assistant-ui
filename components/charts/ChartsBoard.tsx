@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Check, Pencil, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ChartCard } from './ChartCard'
 import { ChartBuilderDialog } from './ChartBuilderDialog'
@@ -28,6 +28,8 @@ export function ChartsBoard({ onCategoryClick }: Props = {}) {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<ChartSpec | null>(null)
   const [saving, setSaving] = useState(false)
+  // the dashboard reads clean: the actions on the cards and the add/save buttons appear only in edit mode
+  const [editMode, setEditMode] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -83,17 +85,23 @@ export function ChartsBoard({ onCategoryClick }: Props = {}) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {usingDefaults ? t('chartsBoard.defaultsNotice') : t('chartsBoard.savedNotice', { n: saved.length })}
+          {editMode ? (usingDefaults ? t('chartsBoard.defaultsNotice') : t('chartsBoard.savedNotice', { n: saved.length })) : ''}
         </p>
         <div className="flex gap-2">
-          {usingDefaults && (
+          {editMode && usingDefaults && (
             <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => void persist({ ...blueprint, charts })}>
               {t('chartsBoard.saveDefaults')}
             </Button>
           )}
-          <Button type="button" size="sm" className="gap-1.5" onClick={() => setEditing(newChartSpec(t('chartsBoard.newChart'), taken))}>
-            <Plus className="h-3.5 w-3.5" />
-            {t('chartsBoard.add')}
+          {editMode && (
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing(newChartSpec(t('chartsBoard.newChart'), taken))}>
+              <Plus className="h-3.5 w-3.5" />
+              {t('chartsBoard.add')}
+            </Button>
+          )}
+          <Button type="button" variant={editMode ? 'default' : 'ghost'} size="sm" className="gap-1.5" onClick={() => setEditMode(!editMode)}>
+            {editMode ? <Check className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
+            {editMode ? t('chartsBoard.done') : t('chartsBoard.editMode')}
           </Button>
         </div>
       </div>
@@ -103,6 +111,7 @@ export function ChartsBoard({ onCategoryClick }: Props = {}) {
           <ChartCard
             key={spec.key}
             spec={spec}
+            editable={editMode}
             className={`enter ${spec.size === 'lg' ? 'xl:col-span-2' : ''}`}
             style={{ '--i': Math.min(i, 6) } as React.CSSProperties}
             onEdit={() => setEditing(spec)}

@@ -63,6 +63,8 @@ export const en = {
     moveUp: 'Move up',
     moveDown: 'Move down',
     resetPeriod: 'Back to the chart\'s period',
+    editMode: 'Edit',
+    done: 'Done',
     add: 'New chart',
     newChart: 'New chart',
     addToDashboard: 'Add to the dashboard',
