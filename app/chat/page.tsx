@@ -26,15 +26,22 @@ function ChatWorkbench({ sessionId, ask }: { sessionId?: string; ask?: string })
     window.history.replaceState(window.history.state, '', url)
   }, [current])
 
-  // another page sent the user here with a question (`?ask=`, e.g. "ask the assistant" on a document): send it once
+  // another page sent the user here with a question (`?ask=`, e.g. "ask the assistant" on a document): send it once.
+  // Sent from a timer, not from the effect itself: React's development double-mount runs the hook's unmount cleanup
+  // (which aborts the stream in flight) right after the first effects, so a send started synchronously here was
+  // cancelled at once and the chat sat on the question with no answer and no error. The cleanup drops the pending
+  // send and the effect's second run schedules it again, after the component has settled.
   const askedRef = useRef(false)
   useEffect(() => {
     if (!ask || askedRef.current || historyLoading) return
-    askedRef.current = true
-    const url = new URL(window.location.href)
-    url.searchParams.delete('ask')
-    window.history.replaceState(window.history.state, '', url)
-    void send(ask)
+    const timer = setTimeout(() => {
+      askedRef.current = true
+      const url = new URL(window.location.href)
+      url.searchParams.delete('ask')
+      window.history.replaceState(window.history.state, '', url)
+      void send(ask)
+    }, 0)
+    return () => clearTimeout(timer)
   }, [ask, historyLoading, send])
 
   const open = (id: string) => {
