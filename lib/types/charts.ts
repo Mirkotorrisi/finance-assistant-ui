@@ -15,6 +15,8 @@ export interface ChartNode {
   value: number
   /** confirmed share of the amount, 0..1 */
   coverage: number
+  /** the chart's or the category's colour (hex), null when the palette decides */
+  color?: string | null
   children: ChartNode[]
   // level metadata
   category?: string | null

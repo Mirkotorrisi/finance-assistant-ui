@@ -1,45 +1,28 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CHART_PALETTE, categoryColor, distinctColors, hashIndex } from './chart-colors.ts'
+import { chartColors, oklchToHex, OTHER_COLOR, toHex } from './chart-colors.ts'
 
-const ITALIAN = [
-  'Tasse da lavoro', 'Giroconti', 'Mutuo: rate', 'Spesa alimentare', 'Ristorazione', 'Utenze', 'Servizi',
-  'Acquisti', 'Trasporti', 'Amazon', 'uncategorized', 'Asilo figlia', 'Neonato', 'Trasferimenti', 'Svago',
-  'Salute',
-]
-
-test('hashIndex stays inside the palette', () => {
-  for (const name of ITALIAN) {
-    const i = hashIndex(name)
-    assert.ok(i >= 0 && i < CHART_PALETTE.length, name)
-  }
+test('oklch palette colours convert to hex for the colour input; hex passes through lowercased', () => {
+  assert.equal(oklchToHex('oklch(1 0 0)'), '#ffffff')
+  assert.equal(oklchToHex('oklch(0 0 0)'), '#000000')
+  assert.match(oklchToHex('oklch(0.546 0.241 264)')!, /^#[0-9a-f]{6}$/)
+  assert.equal(toHex('#ABCDEF'), '#abcdef')
+  assert.equal(toHex('rgb(1, 2, 3)'), undefined)
 })
 
-test('distinctColors gives every name its own color while the palette lasts', () => {
-  const colors = distinctColors(ITALIAN)
-  assert.equal(colors.size, ITALIAN.length)
-  assert.equal(new Set(colors.values()).size, ITALIAN.length)
-  for (const c of colors.values()) assert.ok(CHART_PALETTE.includes(c))
-})
-
-test('distinctColors does not depend on the input order and keeps colors that do not clash', () => {
-  const a = distinctColors(ITALIAN)
-  const b = distinctColors([...ITALIAN].reverse())
-  assert.deepEqual([...a.entries()].sort(), [...b.entries()].sort())
-  // a lone name keeps its plain categoryColor
-  assert.equal(distinctColors(['Svago']).get('Svago'), categoryColor('Svago'))
-})
-
-test('semantic categories keep their fixed color and other names avoid it', () => {
-  const colors = distinctColors(['groceries', 'Groceries ', 'x'])
-  assert.equal(colors.get('groceries'), categoryColor('groceries'))
-  assert.equal(colors.get('Groceries '), categoryColor('groceries'))
-  assert.notEqual(colors.get('x'), colors.get('groceries'))
-})
-
-test('more names than palette colors still all get a color', () => {
-  const many = Array.from({ length: CHART_PALETTE.length + 5 }, (_, i) => `cat ${i}`)
-  const colors = distinctColors(many)
-  assert.equal(colors.size, many.length)
-  assert.equal(new Set(colors.values()).size, CHART_PALETTE.length)
+test('a part keeps its own colour, then its ancestor\'s, then the palette; "other" stays neutral', () => {
+  const top = [
+    { key: 'transport', label: 'Trasporti', color: '#112233' },
+    { key: 'food', label: 'Cibo', color: null },
+    { key: '_other', label: 'Altro' },
+  ]
+  const colorOf = chartColors(top)
+  assert.equal(colorOf([top[0]]), '#112233')
+  assert.equal(colorOf([top[0], { key: 'fuel', label: 'Carburante' }]), '#112233') // inherited
+  assert.equal(colorOf([top[0], { key: 'tolls', label: 'Pedaggi', color: '#ff0000' }]), '#ff0000') // its own
+  assert.match(colorOf([top[1]]), /^oklch|^#/) // the palette
+  assert.equal(colorOf([top[2]]), OTHER_COLOR)
+  const draft = chartColors(top, { food: '#00ff00', fuel: '#0000ff' })
+  assert.equal(draft([top[1]]), '#00ff00') // the builder's draft wins before the API echoes it
+  assert.equal(draft([top[0], { key: 'fuel', label: 'Carburante' }]), '#0000ff')
 })

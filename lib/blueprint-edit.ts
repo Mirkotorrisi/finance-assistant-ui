@@ -12,6 +12,7 @@ export interface Cat {
   kind?: 'expense' | 'income' | 'investment'
   attributes?: Record<string, unknown>
   dimensions?: Record<string, string>
+  color?: string | null
   children?: Cat[]
 }
 
@@ -126,6 +127,15 @@ export function renameLabel(nodes: Cat[] = [], key: string, label: string): Cat[
 }
 
 /** Add under ``parentKey`` (null: top level). Refuses to go deeper than MAX_DEPTH. */
+/** Give a category its colour in every chart, or take it away (null): children without one follow it. */
+export function setCategoryColor(nodes: Cat[] = [], key: string, color: string | null): Cat[] {
+  return updateNode(nodes, key, (n) => {
+    const rest: Cat = { ...n }
+    delete rest.color
+    return color ? { ...rest, color } : rest
+  })
+}
+
 export function addCategory(nodes: Cat[] = [], parentKey: string | null, node: Cat): Cat[] {
   if (parentKey === null) return [...nodes, node]
   if (depthOf(nodes, parentKey) + height(node) > MAX_DEPTH) return nodes

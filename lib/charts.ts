@@ -111,17 +111,18 @@ export function nodesAtDepth(result: Pick<ChartResult, 'children'>, depth: numbe
  * level right after the month level (or the amount alone when the month level is the last). Levels before the month
  * level are summed over.
  */
-export function timeSeries(result: Pick<ChartResult, 'children' | 'levels'>): { rows: Record<string, number | string>[]; series: { key: string; label: string }[] } {
+export function timeSeries(result: Pick<ChartResult, 'children' | 'levels'>): { rows: Record<string, number | string>[]; series: { key: string; label: string; color?: string }[] } {
   const mIndex = result.levels.findIndex((l) => l.by === 'month')
   if (mIndex < 0) return { rows: [], series: [] }
   const months = new Map<string, Record<string, number | string>>()
-  const series = new Map<string, string>()
+  const series = new Map<string, { label: string; color?: string }>()
   const hasSeries = mIndex + 1 < result.levels.length
   for (const { node: month } of nodesAtDepth(result, mIndex + 1)) {
     const row = months.get(month.key) ?? { month: month.key }
     if (hasSeries) {
       for (const s of month.children) {
-        series.set(s.key, s.label)
+        const color = s.color ?? series.get(s.key)?.color
+        series.set(s.key, color ? { label: s.label, color } : { label: s.label })
         row[s.key] = (Number(row[s.key]) || 0) + s.amount
       }
     } else {
@@ -132,7 +133,40 @@ export function timeSeries(result: Pick<ChartResult, 'children' | 'levels'>): { 
     months.set(month.key, row)
   }
   const rows = [...months.values()].sort((a, b) => String(a.month).localeCompare(String(b.month)))
-  return { rows, series: hasSeries ? [...series].map(([key, label]) => ({ key, label })) : [{ key: 'amount', label: '' }] }
+  return { rows, series: hasSeries ? [...series].map(([key, v]) => ({ key, ...v })) : [{ key: 'amount', label: '' }] }
+}
+
+/** Set (hex) or clear (null) the colour of one part of a chart; an empty map is dropped from the spec. */
+export function setChartColor(spec: ChartSpec, key: string, color: string | null): ChartSpec {
+  const colors = { ...(spec.colors ?? {}) }
+  if (color) colors[key] = color.toLowerCase()
+  else delete colors[key]
+  const rest: ChartSpec = { ...spec }
+  delete rest.colors
+  return Object.keys(colors).length ? { ...rest, colors } : rest
+}
+
+/**
+ * The parts of a chart a user may colour, from its result: every distinct node key, depth first, the first `max`,
+ * each with the path from its top-level ancestor (what decides its colour when it has none). The same key under
+ * several parents (a category in two accounts) is listed once; "other" buckets are left out.
+ */
+export function colorEntries(result: Pick<ChartResult, 'children'>, max = 60): { key: string; label: string; depth: number; path: ChartNode[] }[] {
+  const seen = new Set<string>()
+  const out: { key: string; label: string; depth: number; path: ChartNode[] }[] = []
+  const walk = (nodes: ChartNode[], path: ChartNode[]) => {
+    for (const n of nodes) {
+      if (out.length >= max) return
+      const here = [...path, n]
+      if (!seen.has(n.key) && !n.key.startsWith('_')) {
+        seen.add(n.key)
+        out.push({ key: n.key, label: n.label, depth: path.length, path: here })
+      }
+      walk(n.children, here)
+    }
+  }
+  walk(result.children, [])
+  return out
 }
 
 /** Flatten the tree for a table: depth-first rows with their depth. */

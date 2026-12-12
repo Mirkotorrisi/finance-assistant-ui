@@ -21,6 +21,8 @@ interface BlueprintReviewProps {
     mode?: 'update' | 'create' | 'view'
     name?: string
     blueprint?: Blueprint
+    /** The draft behind a validate / preview response: loaded from the API so the agent never repeats the document. */
+    draft_id?: string
   }
 }
 
@@ -66,12 +68,32 @@ function flatten(nodes: BlueprintCategory[] = [], into: Record<string, string> =
 
 export function BlueprintReview({ title, params }: BlueprintReviewProps) {
   const { t } = useTranslation()
-  const draft = params?.blueprint
+  const [draft, setDraft] = useState<Blueprint | undefined>(params?.blueprint)
+  const [loadError, setLoadError] = useState('')
+  const draftId = params?.draft_id
   const mode = params?.mode === 'create' ? 'create' : params?.mode === 'view' ? 'view' : 'update'
   const readOnly = mode === 'view'
 
   const [name, setName] = useState(params?.name ?? draft?.name ?? '')
   const [instructions, setInstructions] = useState(draft?.instructions ?? '')
+
+  // a proposal by id: fetch the document once (a draft expires after two hours or a restart of the API)
+  useEffect(() => {
+    if (draft || !draftId) return
+    let cancelled = false
+    workspacesService
+      .getBlueprintDraft(draftId)
+      .then(({ blueprint }) => {
+        if (cancelled) return
+        setDraft(blueprint)
+        setName((n) => n || blueprint.name)
+        setInstructions((i) => i || blueprint.instructions || '')
+      })
+      .catch(() => !cancelled && setLoadError(t('blueprintReview.expired')))
+    return () => {
+      cancelled = true
+    }
+  }, [draft, draftId, t])
   const [preview, setPreview] = useState<BlueprintPreview | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('idle')
   const [errorMsg, setErrorMsg] = useState('')
@@ -113,7 +135,16 @@ export function BlueprintReview({ title, params }: BlueprintReviewProps) {
     }
   }, [draft, mode])
 
-  if (!draft) return null
+  if (!draft) {
+    if (!draftId) return null
+    return (
+      <Card>
+        <CardContent className="py-4 text-sm text-muted-foreground">
+          {loadError || <span className="shimmer block h-4 w-48 rounded bg-muted" />}
+        </CardContent>
+      </Card>
+    )
+  }
 
   async function handleSave() {
     setSaveState('saving')

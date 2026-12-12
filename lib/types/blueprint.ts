@@ -10,6 +10,8 @@ export interface BlueprintCategory {
   attributes?: Record<string, unknown>
   /** Where the category sits on each dimension: dimension key -> value key; children inherit. */
   dimensions?: Record<string, string>
+  /** The category's colour in every chart (hex); children inherit. Absent = the palette decides. */
+  color?: string | null
   children?: BlueprintCategory[]
 }
 
@@ -93,6 +95,8 @@ export interface ChartSpec {
   measure?: ChartMeasure
   compare?: ChartCompare
   size?: ChartSize
+  /** The user's colours for parts of this chart: node key -> hex. They win over the categories' own colours. */
+  colors?: Record<string, string>
 }
 
 export interface Blueprint {
@@ -132,6 +136,7 @@ export interface BlueprintPreview {
       renamed: { key: string; from: string; to: string }[]
       moved: { key: string; from: string | null; to: string | null }[]
       dimensions_changed?: string[]
+      color_changed?: string[]
     }
     groups: { added: string[]; removed: string[]; changed: string[] }
     dimensions?: { added: string[]; removed: string[] }

@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Plus, RotateCcw, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,7 +15,8 @@ import { Select } from '@/components/ui/select'
 import { ChartView } from './ChartView'
 import { chartsService } from '@/lib/services/charts.service'
 import { accountsService } from '@/lib/services/accounts.service'
-import { availableLevels, CHART_KINDS, levelFromId, levelId, MAX_LEVELS } from '@/lib/charts'
+import { availableLevels, CHART_KINDS, colorEntries, levelFromId, levelId, MAX_LEVELS, setChartColor } from '@/lib/charts'
+import { chartColors, toHex } from '@/lib/chart-colors'
 import { flatten } from '@/lib/blueprint-edit'
 import { useTranslation } from '@/lib/i18n'
 import type { Blueprint, ChartCompare, ChartFlow, ChartKind, ChartLevel, ChartMeasure, ChartRange, ChartSize, ChartSpec } from '@/lib/types/blueprint'
@@ -39,6 +40,7 @@ export function ChartBuilderDialog({ open, onOpenChange, blueprint, initial, onS
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [showFilters, setShowFilters] = useState(false)
+  const [showColors, setShowColors] = useState(Boolean(initial.colors && Object.keys(initial.colors).length))
 
   // callers mount the dialog afresh for every chart they open, so `initial` never changes while it is open
 
@@ -86,6 +88,9 @@ export function ChartBuilderDialog({ open, onOpenChange, blueprint, initial, onS
     ;[next[i], next[j]] = [next[j], next[i]]
     setSpec({ ...spec, levels: next })
   }
+  const colourable = useMemo(() => (preview ? colorEntries(preview) : []), [preview])
+  const colorOf = useMemo(() => chartColors(preview?.children ?? [], spec.colors), [preview, spec.colors])
+  const chosenCount = Object.keys(spec.colors ?? {}).length
   const valid = spec.label.trim().length > 0 && spec.levels.length > 0 && (spec.range !== 'custom' || (spec.start && spec.end))
 
   return (
@@ -267,6 +272,52 @@ export function ChartBuilderDialog({ open, onOpenChange, blueprint, initial, onS
                 </div>
               )}
             </div>
+
+            <div>
+              <button type="button" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline" onClick={() => setShowColors(!showColors)}>
+                {showColors ? t('chartBuilder.hideColors') : t('chartBuilder.showColors', { n: chosenCount })}
+              </button>
+              {showColors && (
+                <div className="mt-2 space-y-2 rounded-lg border border-border/60 p-3 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">{t('chartBuilder.colorsHelp')}</p>
+                    {chosenCount > 0 && (
+                      <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 gap-1 text-xs" onClick={() => setSpec(Object.keys(spec.colors ?? {}).reduce((acc, k) => setChartColor(acc, k, null), spec))}>
+                        <RotateCcw className="h-3 w-3" />
+                        {t('chartBuilder.resetColors')}
+                      </Button>
+                    )}
+                  </div>
+                  {colourable.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t('charts.noPeriodData')}</p>
+                  ) : (
+                    <ul className="max-h-60 space-y-1 overflow-y-auto pr-1">
+                      {colourable.map(({ key, label, depth, path }) => {
+                        const chosen = spec.colors?.[key]
+                        return (
+                          <li key={key} className="flex items-center gap-2" style={{ paddingLeft: depth * 14 }}>
+                            <input
+                              type="color"
+                              value={chosen ?? toHex(colorOf(path)) ?? '#9aa0ad'}
+                              onChange={(e) => setSpec(setChartColor(spec, key, e.target.value))}
+                              aria-label={label}
+                              title={label}
+                              className={`h-6 w-8 shrink-0 cursor-pointer rounded border bg-transparent p-0.5 ${chosen ? 'border-foreground/40' : 'border-border'}`}
+                            />
+                            <span className={`min-w-0 flex-1 truncate text-xs ${depth ? 'text-muted-foreground' : ''}`}>{label}</span>
+                            {chosen && (
+                              <Button type="button" variant="ghost" size="icon" className="h-6 w-6" title={t('chartBuilder.resetColor')} onClick={() => setSpec(setChartColor(spec, key, null))}>
+                                <X className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="min-w-0 rounded-xl border border-border/60 bg-card p-3">
@@ -274,7 +325,7 @@ export function ChartBuilderDialog({ open, onOpenChange, blueprint, initial, onS
             {previewError ? (
               <p className="text-sm text-destructive">{previewError}</p>
             ) : preview ? (
-              <ChartView result={preview} kind={spec.kind} height={300} />
+              <ChartView result={preview} kind={spec.kind} height={300} colors={spec.colors} />
             ) : (
               <div className="shimmer h-[300px] rounded-lg bg-muted" />
             )}

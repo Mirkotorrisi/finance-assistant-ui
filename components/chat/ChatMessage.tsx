@@ -61,13 +61,18 @@ export function ChatMessage({ message, isStreaming = false }: ChatMessageProps) 
             return (
               <div key={index} className="flex items-center gap-1.5 text-xs text-muted-foreground italic px-1">
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary/50 animate-pulse" />
-                {t('chat.calling', { toolName: toolCallPart.toolName })}
+                {toolCallPart.toolName === 'render_component' ? t('chat.preparingCard') : t('chat.calling', { toolName: toolCallPart.toolName })}
               </div>
             )
           }
 
           if (part.type === 'tool-result') {
             const toolResultPart = part as ToolResultPart
+            if (toolResultPart.isError && toolResultPart.result === 'interrupted') {
+              return (
+                <p key={index} className="px-1 text-xs italic text-muted-foreground">{t('chat.interrupted')}</p>
+              )
+            }
             if (toolResultPart.isError) {
               return (
                 <div key={index} className="rounded-xl bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm">

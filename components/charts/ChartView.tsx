@@ -12,7 +12,7 @@ import {
   Tooltip, Treemap, XAxis, YAxis,
 } from 'recharts'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, frozenLeft, frozenRight, phoneHidden, tableBleed } from '@/components/ui/table'
-import { distinctColors, OTHER_COLOR, SERIES_COLORS, SERIES_INK } from '@/lib/chart-colors'
+import { chartColors, OTHER_COLOR, SERIES_COLORS, SERIES_INK } from '@/lib/chart-colors'
 import { flattenTree, monthLabel, monthLevelIndex, timeSeries } from '@/lib/charts'
 import { formatCompact, formatCurrency, formatWholeCurrency } from '@/lib/format'
 import { useTranslation } from '@/lib/i18n'
@@ -25,14 +25,11 @@ interface Props {
   height?: number
   /** A first-level node was clicked (a category bubble, a pie slice, a bar). */
   onNodeClick?: (node: ChartNode) => void
+  /** Colours being chosen in the builder (node key -> hex), drawn before the API echoes them back. */
+  colors?: Record<string, string>
 }
 
-const OTHER_KEYS = new Set(['_other', '_ungrouped', '_untagged', '_no_account'])
-
-function colorMap(nodes: ChartNode[]): (node: ChartNode) => string {
-  const colors = distinctColors(nodes.filter((n) => !OTHER_KEYS.has(n.key)).map((n) => n.label))
-  return (node) => (OTHER_KEYS.has(node.key) ? OTHER_COLOR : colors.get(node.label) ?? OTHER_COLOR)
-}
+type ColorOf = (path: ChartNode[]) => string
 
 const tooltipStyle = {
   contentStyle: { background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12, color: 'var(--popover-foreground)' },
@@ -40,7 +37,7 @@ const tooltipStyle = {
   itemStyle: { color: 'var(--popover-foreground)' },
 }
 
-export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
+export function ChartView({ result, kind, height = 300, onNodeClick, colors }: Props) {
   const { t, locale } = useTranslation()
   const localeCode = locale === 'en' ? 'en-US' : 'it-IT'
   const shape = kind ?? result.kind
@@ -58,7 +55,8 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
     const { rows, series } = timeSeries(result)
     const data = rows.map((r) => ({ ...r, label: monthLabel(String(r.month), localeCode) }))
     const named = series[0]?.key !== 'amount'
-    const seriesColor = (i: number, key: string) => (key === 'expense' ? SERIES_COLORS[1] : key === 'income' ? SERIES_COLORS[2] : SERIES_COLORS[i % SERIES_COLORS.length])
+    const seriesColor = (i: number, s: { key: string; color?: string }) =>
+      colors?.[s.key] ?? s.color ?? (s.key === 'expense' ? SERIES_COLORS[1] : s.key === 'income' ? SERIES_COLORS[2] : SERIES_COLORS[i % SERIES_COLORS.length])
     const extras = !named && rows.some((r) => r.budget !== undefined || r.previous !== undefined)
     const Chart = shape === 'line' ? LineChart : BarChart
     return (
@@ -71,9 +69,9 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
           {(named || extras) && <Legend wrapperStyle={{ fontSize: 12 }} />}
           {series.map((s, i) =>
             shape === 'line' ? (
-              <Line key={s.key} type="monotone" dataKey={s.key} name={s.label || t('charts.total')} stroke={seriesColor(i, s.key)} strokeWidth={2} dot={false} />
+              <Line key={s.key} type="monotone" dataKey={s.key} name={s.label || t('charts.total')} stroke={seriesColor(i, s)} strokeWidth={2} dot={false} />
             ) : (
-              <Bar key={s.key} dataKey={s.key} name={s.label || t('charts.total')} fill={seriesColor(i, s.key)} stackId={shape === 'stacked_bar' ? 'a' : undefined} radius={[3, 3, 0, 0]} maxBarSize={36} />
+              <Bar key={s.key} dataKey={s.key} name={s.label || t('charts.total')} fill={seriesColor(i, s)} stackId={shape === 'stacked_bar' ? 'a' : undefined} radius={[3, 3, 0, 0]} maxBarSize={36} />
             ),
           )}
           {extras && rows.some((r) => r.budget !== undefined) && <Line type="step" dataKey="budget" name={t('chartsBoard.budget')} stroke={SERIES_INK} strokeDasharray="4 3" dot={false} />}
@@ -88,7 +86,7 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
   }
 
   if (shape === 'bar' || shape === 'line') {
-    const colorOf = colorMap(result.children)
+    const colorOf = chartColors(result.children, colors)
     const data = result.children.map((n) => ({ ...n, name: n.label }))
     const withBudget = data.some((n) => n.budget !== undefined)
     const withPrevious = data.some((n) => n.previous !== undefined)
@@ -101,7 +99,7 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
           <Tooltip {...tooltipStyle} formatter={(v) => money(Number(v))} />
           {(withBudget || withPrevious) && <Legend wrapperStyle={{ fontSize: 12 }} />}
           <Bar dataKey="amount" name={t('charts.total')} radius={[3, 3, 0, 0]} maxBarSize={48} onClick={(_, i) => onNodeClick?.(data[i])} style={{ cursor: onNodeClick ? 'pointer' : undefined }}>
-            {data.map((n) => <Cell key={n.key} fill={colorOf(n)} />)}
+            {data.map((n) => <Cell key={n.key} fill={colorOf([n])} />)}
           </Bar>
           {withBudget && <Bar dataKey="budget" name={t('chartsBoard.budget')} fill={SERIES_INK} fillOpacity={0.35} radius={[3, 3, 0, 0]} maxBarSize={48} />}
           {withPrevious && <Bar dataKey="previous" name={t('chartsBoard.previous')} fill={OTHER_COLOR} radius={[3, 3, 0, 0]} maxBarSize={48} />}
@@ -112,17 +110,17 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
 
   if (shape === 'stacked_bar') {
     // no month level: first level on the x axis, second level stacked
-    const keys = new Map<string, string>()
+    const keys = new Map<string, { label: string; color?: string }>()
     const data = result.children.map((n) => {
       const row: Record<string, string | number> = { name: n.label }
       for (const c of n.children) {
-        keys.set(c.key, c.label)
+        keys.set(c.key, { label: c.label, color: colors?.[c.key] ?? c.color ?? keys.get(c.key)?.color ?? undefined })
         row[c.key] = c.amount
       }
       if (n.children.length === 0) row.amount = n.amount
       return row
     })
-    const series = keys.size ? [...keys] : [['amount', t('charts.total')]]
+    const series: [string, { label: string; color?: string }][] = keys.size ? [...keys] : [['amount', { label: t('charts.total') }]]
     return (
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -131,8 +129,8 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
           <YAxis tickFormatter={(v: number) => formatCompact(v)} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} width={48} />
           <Tooltip {...tooltipStyle} formatter={(v) => money(Number(v))} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          {series.map(([key, label], i) => (
-            <Bar key={key} dataKey={key} name={label} stackId="a" fill={key === '_other' ? OTHER_COLOR : SERIES_COLORS[i % SERIES_COLORS.length]} maxBarSize={48} />
+          {series.map(([key, s], i) => (
+            <Bar key={key} dataKey={key} name={s.label} stackId="a" fill={s.color ?? (key === '_other' ? OTHER_COLOR : SERIES_COLORS[i % SERIES_COLORS.length])} maxBarSize={48} />
           ))}
         </BarChart>
       </ResponsiveContainer>
@@ -140,14 +138,14 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
   }
 
   if (shape === 'pie') {
-    const colorOf = colorMap(result.children)
+    const colorOf = chartColors(result.children, colors)
     const data = result.children.map((n) => ({ ...n, name: n.label }))
     return (
       <div className="flex flex-col items-center gap-3 sm:flex-row">
         <ResponsiveContainer width="100%" height={height} className="sm:!w-1/2">
           <PieChart>
             <Pie data={data} dataKey="amount" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={1} strokeWidth={0} onClick={(_, i) => onNodeClick?.(data[i])} style={{ cursor: onNodeClick ? 'pointer' : undefined }}>
-              {data.map((n) => <Cell key={n.key} fill={colorOf(n)} />)}
+              {data.map((n) => <Cell key={n.key} fill={colorOf([n])} />)}
             </Pie>
             <Tooltip {...tooltipStyle} formatter={(v) => money(Number(v))} />
           </PieChart>
@@ -155,7 +153,7 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
         <ul className="w-full space-y-1 text-xs sm:w-1/2">
           {data.map((n) => (
             <li key={n.key} className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf(n) }} />
+              <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf([n]) }} />
               <span className="min-w-0 flex-1 truncate">{n.label}</span>
               <span className="num text-muted-foreground">{Math.round(n.share * 100)}%</span>
               <span className="num font-medium">{money(n.amount)}</span>
@@ -166,9 +164,9 @@ export function ChartView({ result, kind, height = 300, onNodeClick }: Props) {
     )
   }
 
-  if (shape === 'sunburst') return <Sunburst result={result} height={height} />
-  if (shape === 'treemap') return <TreemapView result={result} height={height} />
-  return <Bubbles result={result} height={height} onNodeClick={onNodeClick} />
+  if (shape === 'sunburst') return <Sunburst result={result} height={height} colors={colors} />
+  if (shape === 'treemap') return <TreemapView result={result} height={height} colors={colors} />
+  return <Bubbles result={result} height={height} onNodeClick={onNodeClick} colors={colors} />
 }
 
 // ---------------------------------------------------------------------------- sunburst
@@ -189,10 +187,15 @@ function arcPath(x0: number, x1: number, r0: number, r1: number): string {
   return `M ${p(r1, a0)} A ${r1} ${r1} 0 ${large} 1 ${p(r1, a1)} L ${p(r0, a1)} A ${r0} ${r0} 0 ${large} 0 ${p(r0, a0)} Z`
 }
 
-/** Rings from the centre out, one per level; a slice keeps the hue of its top-level ancestor and fades with depth. */
-function Sunburst({ result, height }: { result: ChartResult; height: number }) {
+/** The nodes from the top-level ancestor down to this one (the synthetic root left out). */
+function pathNodes(n: HierarchyRectangularNode<RingDatum> | HierarchyCircularNode<BubbleDatum>): ChartNode[] {
+  return n.ancestors().reverse().slice(1).map((a) => a.data.node as ChartNode)
+}
+
+/** Rings from the centre out, one per level; a slice keeps its own or its ancestor's colour and fades with depth. */
+function Sunburst({ result, height, colors }: { result: ChartResult; height: number; colors?: Record<string, string> }) {
   const [hovered, setHovered] = useState<string | null>(null)
-  const colorOf = colorMap(result.children)
+  const colorOf = chartColors(result.children, colors)
   const radius = Math.max(60, height / 2 - 4)
   const depthMax = result.levels.length
   const inner = Math.max(18, radius * 0.22)
@@ -203,11 +206,6 @@ function Sunburst({ result, height }: { result: ChartResult; height: number }) {
       .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
     return partition<RingDatum>().size([Math.PI * 2, 1])(root).descendants().slice(1)
   }, [result])
-  const topOf = (n: HierarchyRectangularNode<RingDatum>): ChartNode => {
-    let cursor = n
-    while (cursor.depth > 1 && cursor.parent) cursor = cursor.parent
-    return cursor.data.node as ChartNode
-  }
   const ringWidth = (radius - inner) / Math.max(1, depthMax)
   const pathId = (n: HierarchyRectangularNode<RingDatum> | HierarchyCircularNode<BubbleDatum>) => n.ancestors().map((a) => a.data.node?.key ?? '').join('/')
   const hoveredSlice = hovered ? slices.find((sl) => pathId(sl) === hovered) : undefined
@@ -221,7 +219,7 @@ function Sunburst({ result, height }: { result: ChartResult; height: number }) {
             const r0 = inner + (sl.depth - 1) * ringWidth
             const r1 = r0 + ringWidth - 1.5
             if (sl.x1 - sl.x0 < 0.004) return null
-            const color = colorOf(topOf(sl))
+            const color = colorOf(pathNodes(sl))
             const dimmed = hovered !== null && hovered !== id
             return (
               <path
@@ -254,13 +252,13 @@ function Sunburst({ result, height }: { result: ChartResult; height: number }) {
   )
 }
 
-function PathLegend({ result, colorOf }: { result: ChartResult; colorOf: (n: ChartNode) => string }) {
+function PathLegend({ result, colorOf }: { result: ChartResult; colorOf: ColorOf }) {
   return (
     <ul className="w-full space-y-1 text-xs sm:w-1/2">
       {result.children.map((n) => (
         <li key={n.key}>
           <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf(n) }} />
+            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: colorOf([n]) }} />
             <span className="min-w-0 flex-1 truncate font-medium">{n.label}</span>
             <span className="num text-muted-foreground">{Math.round(n.share * 100)}%</span>
             <span className="num font-medium">{formatCurrency(n.amount, result.currency)}</span>
@@ -286,13 +284,16 @@ function PathLegend({ result, colorOf }: { result: ChartResult; colorOf: (n: Cha
 
 interface TreemapContentProps { x: number; y: number; width: number; height: number; depth: number; name?: string; value?: number; fill?: string; root?: { children?: unknown[] } }
 
-function TreemapView({ result, height }: { result: ChartResult; height: number }) {
-  const colorOf = colorMap(result.children)
-  const toData = (n: ChartNode, fill: string): Record<string, unknown> =>
-    n.children.length
-      ? { name: n.label, fill, children: n.children.map((c) => toData(c, fill)) }
+function TreemapView({ result, height, colors }: { result: ChartResult; height: number; colors?: Record<string, string> }) {
+  const colorOf = chartColors(result.children, colors)
+  const toData = (n: ChartNode, path: ChartNode[]): Record<string, unknown> => {
+    const here = [...path, n]
+    const fill = colorOf(here)
+    return n.children.length
+      ? { name: n.label, fill, children: n.children.map((c) => toData(c, here)) }
       : { name: n.label, fill, amount: n.amount }
-  const data = result.children.map((n) => toData(n, colorOf(n)))
+  }
+  const data = result.children.map((n) => toData(n, []))
   const Content = (props: unknown) => {
     const { x, y, width, height: h, depth, name, value, fill } = props as TreemapContentProps
     const leaf = depth > 1 || result.levels.length === 1
@@ -329,11 +330,11 @@ function tooltipPosition(node: { x: number; y: number; r: number }, width: numbe
   return { left: Math.min(Math.max(node.x, margin), Math.max(margin, width - margin)), top: Math.max(node.y - node.r - 8, 0) }
 }
 
-function Bubbles({ result, height: minHeight, onNodeClick }: { result: ChartResult; height: number; onNodeClick?: (node: ChartNode) => void }) {
+function Bubbles({ result, height: minHeight, onNodeClick, colors }: { result: ChartResult; height: number; onNodeClick?: (node: ChartNode) => void; colors?: Record<string, string> }) {
   const { t } = useTranslation()
   const [width, setWidth] = useState(600)
   const [hovered, setHovered] = useState<string | null>(null)
-  const colorOf = colorMap(result.children)
+  const colorOf = chartColors(result.children, colors)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!ref.current) return
@@ -349,11 +350,6 @@ function Bubbles({ result, height: minHeight, onNodeClick }: { result: ChartResu
     return pack<BubbleDatum>().size([width, height]).padding((d) => (d.depth === 0 ? 6 : 4))(root).descendants().slice(1)
   }, [result, width, height])
   const pathOf = (n: HierarchyCircularNode<BubbleDatum>) => n.ancestors().map((a) => a.data.node?.key ?? '').join('/') // the same category can sit under several parents
-  const topOf = (n: HierarchyCircularNode<BubbleDatum>): ChartNode => {
-    let cursor = n
-    while (cursor.depth > 1 && cursor.parent) cursor = cursor.parent
-    return cursor.data.node as ChartNode
-  }
   const hoveredNode = hovered ? packed.find((p) => pathOf(p) === hovered) : undefined
   const clickable = Boolean(onNodeClick)
   return (
@@ -363,8 +359,7 @@ function Bubbles({ result, height: minHeight, onNodeClick }: { result: ChartResu
           {packed.map((p) => {
             const node = p.data.node as ChartNode
             const leaf = !p.children
-            const top = topOf(p)
-            const color = colorOf(top)
+            const color = colorOf(pathNodes(p))
             const r = p.r
             const id = pathOf(p)
             const isHovered = hovered === id
@@ -424,7 +419,7 @@ function Bubbles({ result, height: minHeight, onNodeClick }: { result: ChartResu
         {hoveredNode && (
           <div role="tooltip" className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-pop" style={tooltipPosition(hoveredNode, width)}>
             <div className="flex items-center gap-1.5 font-medium">
-              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf(topOf(hoveredNode)) }} />
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf(pathNodes(hoveredNode)) }} />
               <span className="whitespace-nowrap">{hoveredNode.ancestors().slice(0, -1).reverse().map((a) => a.data.node?.label ?? '').filter((l, i, all) => i === 0 || l !== all[i - 1]).join(' › ')}</span>
             </div>
             <div className="num mt-0.5 whitespace-nowrap text-muted-foreground">
@@ -443,7 +438,7 @@ function Bubbles({ result, height: minHeight, onNodeClick }: { result: ChartResu
             style={{ cursor: clickable ? 'pointer' : 'default' }}
             onClick={() => onNodeClick?.(n)}
           >
-            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf(n) }} />
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf([n]) }} />
             <span className="truncate text-xs text-muted-foreground" title={n.label}>{n.label}</span>
             <span className="ml-auto shrink-0 text-xs font-medium tabular-nums">{formatCurrency(n.amount, result.currency)}</span>
           </div>

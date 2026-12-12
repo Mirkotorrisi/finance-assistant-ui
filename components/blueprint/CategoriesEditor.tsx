@@ -1,12 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, IndentDecrease, IndentIncrease, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, IndentDecrease, IndentIncrease, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { useTranslation } from '@/lib/i18n'
-import { addCategory, allKeys, deleteCategory, effectiveTag, flatten, indent, MAX_DEPTH, moveWithinSiblings, outdent, renameCategory, tagCategory, uniqueKey } from '@/lib/blueprint-edit'
+import { addCategory, allKeys, deleteCategory, effectiveTag, flatten, indent, MAX_DEPTH, moveWithinSiblings, outdent, renameCategory, setCategoryColor, tagCategory, uniqueKey } from '@/lib/blueprint-edit'
+import { categoryColor, toHex } from '@/lib/chart-colors'
 import type { Blueprint } from '@/lib/types/blueprint'
 
 interface Props {
@@ -60,6 +61,19 @@ function Row({
         className="h-8 w-56 min-w-0"
       />
       <span className="hidden w-28 truncate text-xs text-muted-foreground sm:inline" title={node.key}>{node.key}</span>
+      <input
+        type="color"
+        value={node.color ?? toHex(categoryColor(node.label)) ?? '#9aa0ad'}
+        onChange={(e) => onChange({ ...draft, categories: setCategoryColor(draft.categories, node.key, e.target.value) })}
+        aria-label={t('blueprintEditor.color')}
+        title={node.color ? t('blueprintEditor.color') : t('blueprintEditor.colorAuto')}
+        className={`h-7 w-7 shrink-0 cursor-pointer rounded-full border bg-transparent p-0.5 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 ${node.color ? 'border-foreground/40' : 'border-dashed border-border opacity-50'}`}
+      />
+      {node.color && (
+        <Button type="button" variant="ghost" size="icon" className={btn} title={t('blueprintEditor.colorReset')} onClick={() => onChange({ ...draft, categories: setCategoryColor(draft.categories, node.key, null) })}>
+          <X className={icon} />
+        </Button>
+      )}
       <Select
         value={node.kind ?? 'expense'}
         onChange={(e) =>

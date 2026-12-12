@@ -201,3 +201,60 @@ export function foldSlices<T extends Slice>(items: T[], otherLabel: string, max 
     },
   ]
 }
+
+// ---------------------------------------------------------------------------- the user's colours
+
+const HEX_RE = /^#[0-9a-f]{6}$/i
+
+/** OKLCH → sRGB hex, for the palette's `oklch(L C h)` strings: a colour input accepts hex only. */
+export function oklchToHex(color: string): string | undefined {
+  const m = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/i.exec(color.trim())
+  if (!m) return undefined
+  const [L, C, h] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const a = C * Math.cos((h * Math.PI) / 180)
+  const b = C * Math.sin((h * Math.PI) / 180)
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b
+  const s_ = L - 0.0894841775 * a - 1.291485548 * b
+  const l3 = l_ ** 3, m3 = m_ ** 3, s3 = s_ ** 3
+  const lin = [
+    4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+    -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+    -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3,
+  ]
+  const toByte = (v: number) => {
+    const c = Math.min(1, Math.max(0, v))
+    const srgb = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055
+    return Math.round(srgb * 255).toString(16).padStart(2, '0')
+  }
+  return `#${lin.map(toByte).join('')}`
+}
+
+/** Any colour the charts use, as `#rrggbb` (what `<input type="color">` wants); undefined when it cannot be expressed. */
+export function toHex(color: string): string | undefined {
+  if (HEX_RE.test(color)) return color.toLowerCase()
+  return oklchToHex(color)
+}
+
+export const OTHER_KEYS = new Set(['_other', '_ungrouped', '_untagged', '_no_account'])
+
+interface ColouredNode { key: string; label: string; color?: string | null }
+
+/**
+ * The colour of every part of a chart. A node drawn in the chart's or the category's colour (`node.color`, resolved by
+ * the API; `overrides` is the builder's draft, applied before the round trip) keeps it; a nested node without one takes
+ * the nearest coloured ancestor's; the rest get the palette, one distinct colour per top-level label.
+ */
+export function chartColors(top: ColouredNode[], overrides?: Record<string, string>): (path: ColouredNode[]) => string {
+  const own = (n: ColouredNode) => overrides?.[n.key] ?? n.color ?? undefined
+  const palette = distinctColors(top.filter((n) => !OTHER_KEYS.has(n.key) && !own(n)).map((n) => n.label))
+  return (path) => {
+    for (let i = path.length - 1; i >= 0; i--) {
+      const c = own(path[i])
+      if (c) return c
+    }
+    const root = path[0]
+    if (!root || OTHER_KEYS.has(root.key)) return OTHER_COLOR
+    return palette.get(root.label) ?? OTHER_COLOR
+  }
+}

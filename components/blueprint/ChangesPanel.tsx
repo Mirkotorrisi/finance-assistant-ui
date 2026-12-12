@@ -33,6 +33,7 @@ export function ChangesPanel({ dirty, preview, serverError }: Props) {
   if (diff.groups.added.length + diff.groups.removed.length + diff.groups.changed.length) lines.push(t('blueprintEditor.groupsChanged'))
   if (diff.dimensions && diff.dimensions.added.length + diff.dimensions.removed.length) lines.push(t('blueprintEditor.dimensionsChanged'))
   if (diff.categories.dimensions_changed?.length) lines.push(t('blueprintEditor.tagsChanged', { n: diff.categories.dimensions_changed.length }))
+  if (diff.categories.color_changed?.length) lines.push(t('blueprintEditor.colorsChanged', { n: diff.categories.color_changed.length }))
   const budgets = diff.budgets
   if (budgets && budgets.added.length + budgets.removed.length + budgets.changed.length) {
     lines.push(t('blueprintEditor.budgetsChanged', { added: budgets.added.length, changed: budgets.changed.length, removed: budgets.removed.length }))

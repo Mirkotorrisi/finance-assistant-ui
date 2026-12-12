@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  availableLevels, chartKey, flattenTree, levelFromId, levelId, moveChart, newChartSpec, nodesAtDepth, removeChart,
+  availableLevels, chartKey, colorEntries, flattenTree, levelFromId, levelId, moveChart, newChartSpec, nodesAtDepth, removeChart, setChartColor,
   timeSeries, upsertChart,
 } from './charts.ts'
 import type { Blueprint } from './types/blueprint.ts'
@@ -69,4 +69,27 @@ test('tree walkers give depth slices and flat rows', () => {
   const tree = [node('a', 3, [node('a1', 2), node('a2', 1)]), node('b', 1)]
   assert.deepEqual(nodesAtDepth({ children: tree }, 2).map((x) => [x.node.key, x.path.map((p) => p.key)]), [['a1', ['a']], ['a2', ['a']]])
   assert.deepEqual(flattenTree(tree).map((r) => `${r.depth}:${r.node.key}`), ['0:a', '1:a1', '1:a2', '0:b'])
+})
+
+test('chart colours are set and cleared per part; the colourable parts list every key once with its path', () => {
+  const spec = newChartSpec('x')
+  let s = setChartColor(spec, 'food', '#ABCDEF')
+  assert.deepEqual(s.colors, { food: '#abcdef' })
+  s = setChartColor(s, 'food', null)
+  assert.equal('colors' in s, false)
+  const result = {
+    children: [
+      node('a', 100, [node('leaf', 60), node('_other', 40)]),
+      node('b', 50, [node('leaf', 50)]),
+    ],
+  }
+  const entries = colorEntries(result)
+  assert.deepEqual(entries.map((e) => [e.key, e.depth]), [['a', 0], ['leaf', 1], ['b', 0]])
+  assert.deepEqual(entries[1].path.map((n) => n.key), ['a', 'leaf'])
+  assert.equal(colorEntries(result, 2).length, 2)
+  const series = timeSeries({
+    levels: [{ by: 'month', label: 'Mese' }, { by: 'category', label: 'Categoria' }],
+    children: [node('2024-01', 10, [node('food', 10, [], { color: '#123456' })]), node('2024-02', 5, [node('food', 5)])],
+  }).series
+  assert.deepEqual(series, [{ key: 'food', label: 'FOOD', color: '#123456' }])
 })

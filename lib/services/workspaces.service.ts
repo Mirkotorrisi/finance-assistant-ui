@@ -36,6 +36,11 @@ export const workspacesService = {
     return post<BlueprintPreview>(`/api/workspaces/${id}/blueprint/preview`, blueprint)
   },
 
+  /** A draft the assistant proposed (validate / preview answered its `draft_id`); 404 once expired. */
+  getBlueprintDraft(draftId: string): Promise<{ draft_id: string; blueprint: Blueprint }> {
+    return get<{ draft_id: string; blueprint: Blueprint }>(`/api/blueprints/drafts/${encodeURIComponent(draftId)}`)
+  },
+
   /** POST /api/blueprints/validate – the normalised document, or an ApiError saying what is wrong */
   validate(blueprint: unknown): Promise<{ valid: boolean; blueprint: Blueprint }> {
     return post('/api/blueprints/validate', blueprint)
